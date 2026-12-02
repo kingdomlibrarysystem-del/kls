@@ -1,62 +1,86 @@
 import prisma from '@/prisma/client'
 import { sendMail, appBaseUrl } from '@/lib/mailer'
+import { escapeHtml } from '@/lib/email-templates'
+import { toPlainText } from '@/lib/search/text'
 
 export type BroadcastEvent =
-  | { type: 'new_resource';  title: string; author: string; id: string }
+  | { type: 'new_resource';  title: string; author: string; id: string; description?: string; cover?: string | null }
   | { type: 'new_course';    title: string; category: string; id: string }
   | { type: 'new_lesson';    title: string; courseTitle: string; courseId: string }
   | { type: 'article_published'; title: string; summary: string; category: string; id: string }
 
-function buildEmail(event: BroadcastEvent, base: string): { subject: string; html: string } {
+/** Longest book summary in the email; the rest is on the book's page. */
+const SUMMARY_MAX = 420
+
+/** A short plain-text summary (the book's description without formatting), cut at a word. */
+function shortSummary(description: string | undefined): string {
+  const text = toPlainText(description).replace(/\s+/g, ' ').trim()
+  if (text.length <= SUMMARY_MAX) return text
+  const cut = text.slice(0, SUMMARY_MAX)
+  return `${cut.slice(0, Math.max(cut.lastIndexOf(' '), SUMMARY_MAX - 40)).replace(/[,;:.\s]+$/, '')}…`
+}
+
+const BUTTON = 'display:inline-block;background:#12304a;color:#ffffff;padding:11px 22px;border-radius:999px;text-decoration:none;font-weight:bold;font-size:14px'
+
+/** Shared frame: Kingdom Library header in navy and gold, then the content. */
+function frame(heading: string, body: string): string {
+  return `
+    <div style="font-family:Arial,Helvetica,sans-serif;max-width:600px;margin:0 auto;background:#ffffff;border:1px solid #e8e1d0;border-radius:12px;overflow:hidden">
+      <div style="background:#12304a;padding:18px 24px">
+        <p style="margin:0;color:#d4a843;font-size:12px;font-weight:bold;letter-spacing:2px;text-transform:uppercase">Kingdom Library</p>
+        <h2 style="margin:4px 0 0;color:#f6efe0;font-size:20px">${heading}</h2>
+      </div>
+      <div style="padding:24px">${body}</div>
+    </div>`
+}
+
+export function buildEmail(event: BroadcastEvent, base: string): { subject: string; html: string } {
   switch (event.type) {
-    case 'new_resource':
+    case 'new_resource': {
+      const url = `${base}/library/${event.id}`
+      const summary = shortSummary(event.description)
+      // Cover on the left, details on the right (a table, so every email app lays it out the same).
+      const cover = event.cover
+        ? `<td width="140" valign="top" style="padding-right:20px"><a href="${url}"><img src="${escapeHtml(event.cover)}" alt="${escapeHtml(event.title)}" width="140" style="display:block;width:140px;max-width:140px;height:auto;border-radius:6px;border:1px solid #e8e1d0"></a></td>`
+        : ''
       return {
         subject: `New Book Added: ${event.title}`,
-        html: `
-          <div style="font-family:sans-serif;max-width:600px;margin:0 auto;padding:24px">
-            <h2 style="color:#12304a">New Book in the Library</h2>
-            <h3 style="margin:0">${event.title}</h3>
-            <p style="color:#666">by ${event.author}</p>
-            <p style="margin-top:16px"><a href="${base}/library/${event.id}" style="background:#12304a;color:#fff;padding:10px 20px;border-radius:4px;text-decoration:none">View Book</a></p>
-            <p style="margin-top:24px;font-size:12px;color:#888">You're receiving this because you subscribed to Kingdom Library updates.</p>
-          </div>`,
+        html: frame('New Book in the Library', `
+          <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%"><tr>
+            ${cover}
+            <td valign="top">
+              <h3 style="margin:0;color:#12304a;font-size:18px;line-height:1.3">${escapeHtml(event.title)}</h3>
+              <p style="margin:4px 0 0;color:#6b7280;font-size:14px">by ${escapeHtml(event.author)}</p>
+              ${summary ? `<p style="margin:14px 0 0;color:#374151;font-size:14px;line-height:1.6">${escapeHtml(summary)}</p>` : ''}
+              <p style="margin:20px 0 0"><a href="${url}" style="${BUTTON}">Read the book</a></p>
+            </td>
+          </tr></table>`),
       }
+    }
     case 'new_course':
       return {
         subject: `New Course: ${event.title}`,
-        html: `
-          <div style="font-family:sans-serif;max-width:600px;margin:0 auto;padding:24px">
-            <h2 style="color:#12304a">New Course Available</h2>
-            <h3 style="margin:0">${event.title}</h3>
-            <p style="color:#666">Category: ${event.category}</p>
-            <p style="margin-top:16px"><a href="${base}/courses/${event.id}" style="background:#12304a;color:#fff;padding:10px 20px;border-radius:4px;text-decoration:none">View Course</a></p>
-            <p style="margin-top:24px;font-size:12px;color:#888">You're receiving this because you subscribed to Kingdom Library updates.</p>
-          </div>`,
+        html: frame('New Course Available', `
+          <h3 style="margin:0;color:#12304a;font-size:18px">${escapeHtml(event.title)}</h3>
+          <p style="margin:4px 0 0;color:#6b7280;font-size:14px">Category: ${escapeHtml(event.category)}</p>
+          <p style="margin:20px 0 0"><a href="${base}/courses/${event.id}" style="${BUTTON}">View Course</a></p>`),
       }
     case 'new_lesson':
       return {
         subject: `New Lesson: ${event.title}`,
-        html: `
-          <div style="font-family:sans-serif;max-width:600px;margin:0 auto;padding:24px">
-            <h2 style="color:#12304a">New Lesson Added</h2>
-            <h3 style="margin:0">${event.title}</h3>
-            <p style="color:#666">In course: ${event.courseTitle}</p>
-            <p style="margin-top:16px"><a href="${base}/courses/${event.courseId}" style="background:#12304a;color:#fff;padding:10px 20px;border-radius:4px;text-decoration:none">Go to Course</a></p>
-            <p style="margin-top:24px;font-size:12px;color:#888">You're receiving this because you subscribed to Kingdom Library updates.</p>
-          </div>`,
+        html: frame('New Lesson Added', `
+          <h3 style="margin:0;color:#12304a;font-size:18px">${escapeHtml(event.title)}</h3>
+          <p style="margin:4px 0 0;color:#6b7280;font-size:14px">In course: ${escapeHtml(event.courseTitle)}</p>
+          <p style="margin:20px 0 0"><a href="${base}/courses/${event.courseId}" style="${BUTTON}">Go to Course</a></p>`),
       }
     case 'article_published':
       return {
         subject: `New Article: ${event.title}`,
-        html: `
-          <div style="font-family:sans-serif;max-width:600px;margin:0 auto;padding:24px">
-            <h2 style="color:#12304a">New Article Published</h2>
-            <h3 style="margin:0">${event.title}</h3>
-            <p style="color:#666">${event.summary}</p>
-            <p style="color:#888;font-size:12px">Category: ${event.category}</p>
-            <p style="margin-top:16px"><a href="${base}/news/${event.id}" style="background:#12304a;color:#fff;padding:10px 20px;border-radius:4px;text-decoration:none">Read Article</a></p>
-            <p style="margin-top:24px;font-size:12px;color:#888">You're receiving this because you subscribed to Kingdom Library updates.</p>
-          </div>`,
+        html: frame('New Article Published', `
+          <h3 style="margin:0;color:#12304a;font-size:18px">${escapeHtml(event.title)}</h3>
+          <p style="margin:10px 0 0;color:#374151;font-size:14px;line-height:1.6">${escapeHtml(event.summary)}</p>
+          <p style="margin:8px 0 0;color:#6b7280;font-size:12px">Category: ${escapeHtml(event.category)}</p>
+          <p style="margin:20px 0 0"><a href="${base}/news/${event.id}" style="${BUTTON}">Read Article</a></p>`),
       }
   }
 }

@@ -427,7 +427,14 @@
     "no_results_search": "Nothing matches “{q}”. Try another word.",
     "no_results_filter": "Nothing here yet with these choices.",
     "clear_filters": "Clear filters",
-    "showing": "{n} found"
+    "showing": "{n} found",
+    "inside_title": "Found inside books, news and lessons",
+    "inside_hint": "Every page and article where “{q}” appears.",
+    "inside_none": "No page of a book, article or lesson contains “{q}”.",
+    "inside_loading": "Searching inside the books…",
+    "inside_error": "The search inside the books did not answer. Try again.",
+    "title_none": "No book title or author matches “{q}” — see what was found inside the books below.",
+    "titles_heading": "Books whose title or author matches"
   },
   "m_borrowings": {
     "title": "My Borrowings",

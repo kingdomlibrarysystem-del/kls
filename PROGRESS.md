@@ -8708,3 +8708,30 @@ Now (`lib/data/daily-wisdom-reactions.ts`):
 "Moral Degeneration and Youth Development" (every "corruption" wrapped); reader preview renders with Scroll
 first/selected; `next build` passes. (Headless screenshot of the drawn PDF not possible: the streamed book
 never finishes loading in headless Chrome without a session.)
+
+## 2026-12-01 - Member library search also finds words inside books, news and lessons
+
+`/member/library`: the search box still filters book cards by title/author, and now ALSO searches inside the
+text (same site search as /search). New `app/member/library/_components/inside-text-results.tsx` (section "Found
+inside books, news and lessons": kind chips with counts, result cards with highlighted snippets and page numbers,
+paging), fed by new `GET /api/search?q=&type=&page=` (`app/api/search/route.ts`, public like /search). The query
+is sent ~450 ms after typing stops (timer in the change handler; the section is keyed by the query). With no
+title/author match the big "No books found" box becomes a one-line note and the inside-text results follow.
+Result cards moved to shared `components/search/search-result-card.tsx` (`SearchResultCard`, `searchResultHref`):
+`portal="member"` maps links to member pages (/member/library/resource/[id], /member/news/[id],
+/member/life-sciences/books/[id], /member/courses/[id]); reader links carry `?q=` for highlighting. The public
+/search page uses the same card. New `m_library.*` keys (en/fr/rw).
+**Verified:** tsc + eslint clean on changed files (the old set-state-in-effect error in resource-reviews.tsx
+remains); /api/search?q=corruption answers from production; screenshot of the section: 22 results (15 books,
+5 news, 1 course, 1 lesson) with highlighted words.
+
+## 2026-12-02 - Subscriber emails: no "You're receiving this…" line; new-book email shows cover + summary
+
+`lib/newsletter-broadcast.ts`: removed the "You're receiving this because you subscribed…" footer from all four
+broadcast emails (new book, course, lesson, article). All share a navy/gold frame (`frame()`), escape their text
+(`escapeHtml`, now exported from lib/email-templates.ts). New-book email (`new_resource`, sent when a draft is
+approved — lib/data/resource-review.ts now also selects `description` + `coverImages`): cover image (140 px,
+linked) beside the title, author, a plain-text summary of the description (toPlainText, ≤ 420 chars, cut at a
+word) and a "Read the book" button. `buildEmail` is exported (used for previews).
+**Verified:** tsc + eslint clean; rendered the email for "Moral Degeneration and Youth Development" (real cover
+and description) and checked the screenshot.

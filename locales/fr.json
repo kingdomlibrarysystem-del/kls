@@ -428,7 +428,14 @@
     "no_results_search": "Rien ne correspond à « {q} ». Essayez un autre mot.",
     "no_results_filter": "Rien pour ces choix pour le moment.",
     "clear_filters": "Effacer les filtres",
-    "showing": "{n} trouvés"
+    "showing": "{n} trouvés",
+    "inside_title": "Trouvé dans les livres, actualités et leçons",
+    "inside_hint": "Chaque page et article où « {q} » apparaît.",
+    "inside_none": "Aucune page de livre, d’article ou de leçon ne contient « {q} ».",
+    "inside_loading": "Recherche dans les livres…",
+    "inside_error": "La recherche dans les livres n’a pas répondu. Réessayez.",
+    "title_none": "Aucun titre ni auteur ne correspond à « {q} » — voyez ci-dessous ce qui a été trouvé dans les livres.",
+    "titles_heading": "Livres dont le titre ou l’auteur correspond"
   },
   "m_borrowings": {
     "title": "Mes emprunts",

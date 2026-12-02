@@ -428,7 +428,14 @@
     "no_results_search": "Nta kintu gihuye na “{q}”. Gerageza irindi jambo.",
     "no_results_filter": "Nta kintu kiraboneka kuri aya mahitamo.",
     "clear_filters": "Siba amahitamo",
-    "showing": "Byabonetse {n}"
+    "showing": "Byabonetse {n}",
+    "inside_title": "Byabonetse mu bitabo, amakuru n’amasomo",
+    "inside_hint": "Buri paji n’inkuru birimo “{q}”.",
+    "inside_none": "Nta paji y’igitabo, inkuru cyangwa isomo irimo “{q}”.",
+    "inside_loading": "Turashakira mu bitabo…",
+    "inside_error": "Gushakira mu bitabo ntibyakunze. Ongera ugerageze.",
+    "title_none": "Nta mutwe w’igitabo cyangwa umwanditsi uhuye na “{q}” — reba hasi ibyabonetse mu bitabo.",
+    "titles_heading": "Ibitabo bifite umutwe cyangwa umwanditsi bihuye"
   },
   "m_borrowings": {
     "title": "Ibyo naguze",

@@ -48,7 +48,7 @@ export class ReviewError extends Error {
  * approver file it in a KLP collection at the same time.
  */
 export async function approveResource(id: string, approverId: string, opts: { collection?: string } = {}) {
-  const r = await prisma.resource.findUnique({ where: { id }, select: { id: true, title: true, author: true, status: true, availableQty: true, createdById: true, klpCollection: true } })
+  const r = await prisma.resource.findUnique({ where: { id }, select: { id: true, title: true, author: true, status: true, availableQty: true, createdById: true, klpCollection: true, description: true, coverImages: true } })
   if (!r) throw new ReviewError('Resource not found', 404)
   if (r.status !== 'DRAFT') throw new ReviewError('This resource is already published', 409)
   const collection = opts.collection || r.klpCollection
@@ -73,7 +73,7 @@ export async function approveResource(id: string, approverId: string, opts: { co
       href: `/dashboard/library/${id}`,
     }).catch(() => {})
   }
-  broadcastToSubscribers({ type: 'new_resource', title: r.title, author: r.author, id }).catch(() => {})
+  broadcastToSubscribers({ type: 'new_resource', title: r.title, author: r.author, id, description: r.description, cover: r.coverImages[0] ?? null }).catch(() => {})
   return codes
 }
 

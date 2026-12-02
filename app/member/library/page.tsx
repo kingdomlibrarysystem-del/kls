@@ -1,5 +1,5 @@
 "use client";
-import { useState, useMemo } from "react";
+import { useState, useMemo, useRef } from "react";
 import { Search, Grid3X3, List, AlertTriangle, ScrollText, BookOpenCheck, Headphones, PlayCircle, LibraryBig, X } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -14,6 +14,7 @@ import { sectionIcons } from "./_components/section-icons";
 import { ResourceCard, ResourceListItem } from "./_components/resource-card";
 import { ContinueReadingSection } from "./_components/continue-reading-section";
 import { ScrollPagination } from "./_components/scroll-pagination";
+import { InsideTextResults } from "./_components/inside-text-results";
 
 type SortMode = "newest" | "rating" | "price-asc" | "price-desc";
 /** What the member wants to do with a title: read it, listen to it or watch it. */
@@ -45,6 +46,15 @@ const chip = (active: boolean) =>
 export default function MemberLibraryPage() {
   const { t, lang } = useLanguage();
   const [search, setSearch] = useState("");
+  // The search inside books/news/lessons runs once the member stops typing (not on every key).
+  const [insideQuery, setInsideQuery] = useState("");
+  const typingTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const changeSearch = (value: string) => {
+    setSearch(value);
+    setPage(1);
+    if (typingTimer.current) clearTimeout(typingTimer.current);
+    typingTimer.current = setTimeout(() => setInsideQuery(value.trim()), 450);
+  };
   const [activeSection, setActiveSection] = useState("All");
   const [kind, setKind] = useState<KindFilter>("all");
   const [view, setView] = useState<"grid" | "list">("grid");
@@ -93,7 +103,7 @@ export default function MemberLibraryPage() {
   };
   const filtersOn = !!search || activeSection !== "All" || kind !== "all";
   const clearFilters = () => {
-    setSearch("");
+    changeSearch("");
     setActiveSection("All");
     setKind("all");
     setPage(1);
@@ -144,12 +154,12 @@ export default function MemberLibraryPage() {
           <input
             placeholder={t("m_library.search_placeholder")}
             value={search}
-            onChange={(e) => { setSearch(e.target.value); setPage(1); }}
+            onChange={(e) => changeSearch(e.target.value)}
             aria-label={t("m_library.search_placeholder")}
             className="h-12 w-full rounded-lg border border-input bg-background pl-11 pr-10 text-base text-foreground outline-none transition focus:border-primary focus:ring-3 focus:ring-primary/20"
           />
           {search && (
-            <button type="button" onClick={() => { setSearch(""); setPage(1); }} aria-label="Clear search" className="absolute right-2 top-1/2 flex size-8 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground hover:bg-muted">
+            <button type="button" onClick={() => changeSearch("")} aria-label="Clear search" className="absolute right-2 top-1/2 flex size-8 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground hover:bg-muted">
               <X size={16} />
             </button>
           )}
@@ -194,7 +204,10 @@ export default function MemberLibraryPage() {
 
       <ContinueReadingSection />
 
-      {filtered.length === 0 ? (
+      {filtered.length === 0 && insideQuery.length >= 2 && search.trim() ? (
+        // Searching: no title/author match is fine — the matches inside the books follow.
+        <p className="rounded-xl border border-dashed border-border bg-card px-4 py-3 text-sm text-muted-foreground">{t("m_library.title_none").replace("{q}", search.trim())}</p>
+      ) : filtered.length === 0 ? (
         <div className="rounded-xl border border-dashed border-border bg-card p-8 text-center">
           <ScrollText className="mx-auto size-10 text-muted-foreground" />
           <p className="mt-3 font-semibold text-foreground">{t("m_library.no_results_title")}</p>
@@ -207,7 +220,10 @@ export default function MemberLibraryPage() {
         </div>
       ) : (
         <>
-          <p className="text-sm text-muted-foreground">{t("m_library.showing").replace("{n}", String(filtered.length))}</p>
+          <p className="text-sm text-muted-foreground">
+            {search.trim() && <span className="font-semibold text-foreground">{t("m_library.titles_heading")} · </span>}
+            {t("m_library.showing").replace("{n}", String(filtered.length))}
+          </p>
           {view === "grid" ? (
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 xl:grid-cols-5">
               {paged.map((r) => <ResourceCard key={r.id} resource={r} />)}
@@ -220,6 +236,9 @@ export default function MemberLibraryPage() {
           <ScrollPagination page={currentPage} totalPages={pageCount} onPage={goToPage} />
         </>
       )}
+
+      {/* The same search, inside the text of every book, Life Sciences book, article and lesson. */}
+      {insideQuery.length >= 2 && search.trim() && <InsideTextResults key={insideQuery} query={insideQuery} />}
     </div>
   );
 }
