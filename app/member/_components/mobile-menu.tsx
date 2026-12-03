@@ -4,12 +4,13 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { Menu, X } from "lucide-react";
 import MemberSidebar from "./member-sidebar";
+import { toggleDesktopSidebar } from "./member-sidebar-state";
 
 /**
- * The member portal's menu on EVERY screen size: the sidebar is hidden by
- * default (owner's choice — pages get the full width) and this hamburger
- * button at the top-left of the topbar opens it as a slide-in drawer with the
- * SAME MemberSidebar component. A link or a click outside closes it. The
+ * The ☰ button at the top-left of the topbar. On tablets and computers the
+ * sidebar shows beside the page by default (member-desktop-sidebar.tsx) and
+ * this button hides / shows it. On phones it opens the sidebar as a slide-in
+ * drawer with the SAME MemberSidebar component. A link or a click outside closes it. The
  * bottom nav only has room for five shortcuts; this gives small screens every
  * sidebar link (library, e-learning, notifications, messages, favorites,
  * leaderboard, profile, log out) from one source, so the two can never drift.
@@ -29,8 +30,9 @@ export function MemberMobileMenu() {
     <>
       <button
         type="button"
-        onClick={() => setOpen(true)}
-        aria-label="Open menu"
+        // Wide screens: hide/show the sidebar beside the page. Phones: open the drawer.
+        onClick={() => (window.matchMedia("(min-width: 768px)").matches ? toggleDesktopSidebar() : setOpen(true))}
+        aria-label="Menu"
         aria-haspopup="dialog"
         aria-expanded={open}
         className="flex size-10 shrink-0 items-center justify-center rounded-lg border border-border text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"

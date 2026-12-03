@@ -8735,3 +8735,28 @@ linked) beside the title, author, a plain-text summary of the description (toPla
 word) and a "Read the book" button. `buildEmail` is exported (used for previews).
 **Verified:** tsc + eslint clean; rendered the email for "Moral Degeneration and Youth Development" (real cover
 and description) and checked the screenshot.
+
+## 2026-12-03 - Daily Wisdom card: white, reactions summary on the front, loaded at once, blue heart
+
+- `components/home/hero-rooms.tsx`: the wisdom card (front and back) is white (`WISDOM_CARD`/`WISDOM_GLOW`: soft gold
+  glow, navy text, gold #a07830 label/reference/frame). The front ends with a summary: like count (blue heart,
+  filled when you liked), comment count, and the two newest comments on one truncated line each ("Name: text"),
+  then the hint. The back shows the comments open at once (`defaultOpen`, tone "paper"). Fixed a lost backslash in
+  the fallback reference clean-up (`/^[—–-]\s*/`).
+- New `components/home/use-wisdom-reactions.ts`: one shared store per page (useSyncExternalStore) for a wisdom's
+  likes/comments, fetched as soon as the card (or header pop-up) appears; `setWisdomReactions` updates it after a
+  like/comment/delete, so front, back and pop-up stay in step and turning the card over needs no loading.
+- `components/home/wisdom-reactions.tsx` (WisdomReactionsBar): reads/writes that store instead of its own fetch;
+  liked heart is the site blue `LIKE_BLUE` #2a5f8f (`LIKE_BLUE_ON_DARK` #7fb3e0 on dark backgrounds) instead of red.
+**Verified:** tsc clean; eslint clean on changed files (the 2 old set-state-in-effect errors in daily-wisdom.tsx
+remain); screenshot of the hero: white card with "♡ 1 · 💬 0" from production.
+
+## 2026-12-03 - Member sidebar shown by default again (tablets/computers)
+
+`app/member/layout.tsx` now renders `MemberDesktopSidebar` (new `_components/member-desktop-sidebar.tsx`) beside
+the page from the `md` breakpoint up — shown by default (owner's request; earlier it was hidden on every screen).
+The ☰ button (`mobile-menu.tsx`) hides/shows it on wide screens (`toggleDesktopSidebar`, new
+`_components/member-sidebar-state.ts`, kept for the visit only) and still opens the slide-in drawer on phones.
+The sidebar's own collapse-to-icons (logo click) is unchanged.
+**Verified:** tsc + eslint clean; screenshots of the member layout at 1440px (sidebar beside the page) and 390px
+(no fixed sidebar; ☰ + bottom bar).

@@ -1,12 +1,12 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import Link from 'next/link'
 import { Heart, Loader2, MessageCircle, Send, Trash2 } from 'lucide-react'
 import { useAuth } from '@/contexts/auth-context'
 import { useLanguage } from '@/contexts/language-context'
 import { cn } from '@/lib/utils'
-import type { WisdomReactions } from '@/lib/data/daily-wisdom-reactions'
+import { setWisdomReactions, useWisdomReactions } from './use-wisdom-reactions'
 
 interface WisdomReactionsBarProps {
   verseId: string
@@ -16,9 +16,13 @@ interface WisdomReactionsBarProps {
   tone?: 'dark' | 'light' | 'paper'
   /** Called when the reader starts interacting (the header pop-up pauses its countdown). */
   onInteract?: () => void
+  /** Show the comments right away (the back of the hero card), instead of behind the comment button. */
+  defaultOpen?: boolean
 }
 
-const EMPTY: WisdomReactions = { likes: 0, liked: false, comments: [] }
+/** The liked heart: the site's blue (a lighter blue on dark backgrounds, so it stays visible). */
+export const LIKE_BLUE = '#2a5f8f'
+export const LIKE_BLUE_ON_DARK = '#7fb3e0'
 
 /**
  * Like + comments on today's Daily Wisdom. Everyone sees the counts and
@@ -26,25 +30,18 @@ const EMPTY: WisdomReactions = { likes: 0, liked: false, comments: [] }
  * Everything here is deleted at the end of the day (server rule in
  * lib/data/daily-wisdom-reactions.ts) — the note under the comments says so.
  */
-export function WisdomReactionsBar({ verseId, dateKey, tone = 'light', onInteract }: WisdomReactionsBarProps) {
+export function WisdomReactionsBar({ verseId, dateKey, tone = 'light', onInteract, defaultOpen = false }: WisdomReactionsBarProps) {
   const { t } = useLanguage()
   const { isAuthenticated } = useAuth()
-  const [data, setData] = useState<WisdomReactions>(EMPTY)
-  const [open, setOpen] = useState(false)
+  // Shared with the card's front summary and the header pop-up; already loaded when this appears.
+  const { data } = useWisdomReactions(verseId, dateKey)
+  const setData = (next: Parameters<typeof setWisdomReactions>[2]) => setWisdomReactions(verseId, dateKey, next)
+  const [open, setOpen] = useState(defaultOpen)
   const [text, setText] = useState('')
   const [busy, setBusy] = useState<'like' | 'comment' | string | null>(null)
   const [error, setError] = useState('')
   const dark = tone === 'dark'
   const paper = tone === 'paper'
-
-  useEffect(() => {
-    let alive = true
-    fetch(`/api/daily-wisdom/reactions?verseId=${verseId}&date=${dateKey}`)
-      .then((r) => r.json())
-      .then((j) => { if (alive && j?.code === 'success') setData(j.data) })
-      .catch(() => {})
-    return () => { alive = false }
-  }, [verseId, dateKey])
 
   const send = async (key: string, url: string, init: RequestInit) => {
     setBusy(key)
@@ -86,7 +83,7 @@ export function WisdomReactionsBar({ verseId, dateKey, tone = 'light', onInterac
       <div className="flex flex-wrap items-center gap-1">
         {isAuthenticated ? (
           <button type="button" onClick={like} aria-pressed={data.liked} aria-label={data.liked ? t('daily_wisdom.unlike') : t('daily_wisdom.like')} className={pill}>
-            <Heart className={cn('size-[18px] transition-transform', data.liked && 'scale-110')} fill={data.liked ? '#e0245e' : 'none'} color={data.liked ? '#e0245e' : 'currentColor'} />
+            <Heart className={cn('size-[18px] transition-transform', data.liked && 'scale-110')} fill={data.liked ? (dark ? LIKE_BLUE_ON_DARK : LIKE_BLUE) : 'none'} color={data.liked ? (dark ? LIKE_BLUE_ON_DARK : LIKE_BLUE) : 'currentColor'} />
             {data.likes}
           </button>
         ) : (
