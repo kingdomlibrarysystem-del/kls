@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
+import { usePathname } from 'next/navigation'
 import { Heart, Loader2, MessageCircle, Send, Trash2 } from 'lucide-react'
 import { useAuth } from '@/contexts/auth-context'
 import { useLanguage } from '@/contexts/language-context'
@@ -33,6 +34,9 @@ export const LIKE_BLUE_ON_DARK = '#7fb3e0'
 export function WisdomReactionsBar({ verseId, dateKey, tone = 'light', onInteract, defaultOpen = false }: WisdomReactionsBarProps) {
   const { t } = useLanguage()
   const { isAuthenticated } = useAuth()
+  // Signing in to like/comment brings the reader back to this page (the home page for the hero card).
+  const pathname = usePathname()
+  const loginHref = `/auth/login?redirect=${encodeURIComponent(pathname || '/')}`
   // Shared with the card's front summary and the header pop-up; already loaded when this appears.
   const { data } = useWisdomReactions(verseId, dateKey)
   const setData = (next: Parameters<typeof setWisdomReactions>[2]) => setWisdomReactions(verseId, dateKey, next)
@@ -87,7 +91,7 @@ export function WisdomReactionsBar({ verseId, dateKey, tone = 'light', onInterac
             {data.likes}
           </button>
         ) : (
-          <Link href="/auth/login" className={pill} aria-label={t('daily_wisdom.sign_in_to_react')}>
+          <Link href={loginHref} className={pill} aria-label={t('daily_wisdom.sign_in_to_react')}>
             <Heart className="size-[18px]" /> {data.likes}
           </Link>
         )}
@@ -119,7 +123,7 @@ export function WisdomReactionsBar({ verseId, dateKey, tone = 'light', onInterac
               </button>
             </div>
           ) : (
-            <Link href="/auth/login" className="text-sm font-semibold text-primary hover:underline">{t('daily_wisdom.sign_in_to_react')}</Link>
+            <Link href={loginHref} className="text-sm font-semibold text-primary hover:underline">{t('daily_wisdom.sign_in_to_react')}</Link>
           )}
           {error && <p className="mt-1.5 text-xs text-red-500">{error}</p>}
 

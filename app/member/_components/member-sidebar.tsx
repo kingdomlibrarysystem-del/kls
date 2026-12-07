@@ -124,14 +124,15 @@ function buildSingleItems(t: (k: string) => string): NavItem[] {
   ]
 }
 
-/** `collapsible` is false inside the phone drawer (mobile-menu.tsx), where tapping the logo must not shrink the menu to icons. */
-export default function MemberSidebar({ collapsible = true }: { collapsible?: boolean } = {}) {
+/** The member portal menu (beside the page on wide screens, in the drawer on phones). */
+export default function MemberSidebar() {
   const { t } = useLanguage();
   const { user, logout } = useAuth();
   const router = useRouter();
   const navSections = buildNavSections(t);
   const singleItems = buildSingleItems(t);
-  const [collapsed, setCollapsed] = useState(false);
+  // Always full width now: the logo links home, and ☰ hides the whole sidebar.
+  const collapsed = false;
   const [expandedSections, setExpandedSections] = useState<Record<string, boolean>>({
     library: true,
     life_sciences: false,
@@ -193,16 +194,19 @@ export default function MemberSidebar({ collapsible = true }: { collapsible?: bo
       }}
     >
       {/* Logo */}
-      <div
+      {/* Logo: back to the public home page. */}
+      <Link
+        href="/"
+        aria-label="Kingdom Library — home"
         style={{
           padding: "14px 12px",
           borderBottom: "1px solid var(--border)",
           display: "flex",
           alignItems: "center",
           gap: 10,
-          cursor: collapsible ? "pointer" : "default",
+          cursor: "pointer",
+          textDecoration: "none",
         }}
-        onClick={() => { if (collapsible) setCollapsed(!collapsed) }}
       >
         <div
           style={{
@@ -253,7 +257,7 @@ export default function MemberSidebar({ collapsible = true }: { collapsible?: bo
             </div>
           </div>
         )}
-      </div>
+      </Link>
 
       <div style={{ flex: 1, overflowY: "auto", padding: "6px 0" }}>
         {/* Dashboard home */}

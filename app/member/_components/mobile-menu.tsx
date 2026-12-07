@@ -48,7 +48,7 @@ export function MemberMobileMenu() {
             // Following any link in the sidebar closes the drawer (the page behind it changes).
             onClick={(e) => { if ((e.target as HTMLElement).closest("a")) setOpen(false); }}
           >
-            <MemberSidebar collapsible={false} />
+            <MemberSidebar />
             <button
               type="button"
               onClick={() => setOpen(false)}

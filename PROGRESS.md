@@ -8760,3 +8760,13 @@ The ☰ button (`mobile-menu.tsx`) hides/shows it on wide screens (`toggleDeskto
 The sidebar's own collapse-to-icons (logo click) is unchanged.
 **Verified:** tsc + eslint clean; screenshots of the member layout at 1440px (sidebar beside the page) and 390px
 (no fixed sidebar; ☰ + bottom bar).
+
+## 2026-12-03 - Member sidebar logo links to the home page
+
+`app/member/_components/member-sidebar.tsx`: the "Kingdom Library / Member Portal" logo block is now a `Link href="/"` (it used to shrink the sidebar to icons). The collapse-to-icons mode is gone (`collapsed` is always false; the `collapsible` prop was removed, also from mobile-menu.tsx) — the ☰ button hides the whole sidebar instead.
+**Verified:** tsc clean; eslint shows only the 2 old unused-`t` warnings.
+
+## 2026-12-07 - Daily Wisdom: signing in to like/comment returns to the same page
+
+`components/home/wisdom-reactions.tsx`: the two sign-in links (heart when signed out, "Sign in to like or comment") now go to `/auth/login?redirect=<current path>` instead of `/auth/login`, so after signing in (email or Google — login-form.tsx and GoogleSignInButton already honour `redirect`, same-site paths only) the reader is back on the home page (hero card) or on the page where they used the header pop-up — not sent to /member.
+**Verified:** tsc + eslint clean.
