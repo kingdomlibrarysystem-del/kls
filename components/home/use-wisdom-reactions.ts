@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useSyncExternalStore } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
 import type { WisdomReactions } from '@/lib/data/daily-wisdom-reactions'
 
 /**
@@ -34,6 +34,48 @@ export function setWisdomReactions(verseId: string, dateKey: string, next: Wisdo
   const key = keyOf(verseId, dateKey)
   store.set(key, typeof next === 'function' ? next(store.get(key) ?? EMPTY) : next)
   emit()
+}
+
+/**
+ * Like / comment / delete on a Daily Wisdom, writing to the shared store, so
+ * the card's front, its back and the header pop-up all show the result.
+ * `post` resolves true when the comment was saved (so the box can be cleared).
+ */
+export function useWisdomActions(verseId: string | null | undefined, dateKey: string) {
+  const [busy, setBusy] = useState<'like' | 'comment' | string | null>(null)
+  const [error, setError] = useState('')
+
+  const send = async (key: string, url: string, init: RequestInit) => {
+    if (!verseId) return false
+    setBusy(key)
+    setError('')
+    try {
+      const res = await fetch(url, { headers: { 'Content-Type': 'application/json' }, ...init })
+      const json = await res.json()
+      if (!res.ok || json.code !== 'success') throw new Error(json.message ?? 'Something went wrong')
+      setWisdomReactions(verseId, dateKey, json.data)
+      return true
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Something went wrong')
+      return false
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  const like = () => {
+    if (!verseId) return
+    // Show the change at once; the server's answer then confirms the real count.
+    setWisdomReactions(verseId, dateKey, (d) => ({ ...d, liked: !d.liked, likes: d.likes + (d.liked ? -1 : 1) }))
+    void send('like', '/api/daily-wisdom/reactions/like', { method: 'POST', body: JSON.stringify({ verseId, date: dateKey }) })
+  }
+  const post = async (text: string) => {
+    if (!text.trim()) return false
+    return send('comment', '/api/daily-wisdom/reactions/comments', { method: 'POST', body: JSON.stringify({ verseId, date: dateKey, text }) })
+  }
+  const remove = (id: string) => send(id, `/api/daily-wisdom/reactions/comments/${id}`, { method: 'DELETE' })
+
+  return { like, post, remove, busy, error }
 }
 
 /** The reactions for this wisdom and day (empty until they arrive; `ready` once loaded). */

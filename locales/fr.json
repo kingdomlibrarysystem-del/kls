@@ -226,7 +226,8 @@
     "sign_in_to_react": "Connectez-vous pour aimer ou commenter",
     "no_comments": "Aucun commentaire — soyez le premier.",
     "delete_comment": "Supprimer le commentaire",
-    "gone_note": "Les mentions et commentaires disparaissent à la fin de la journée, avec cette sagesse."
+    "gone_note": "Les mentions et commentaires disparaissent à la fin de la journée, avec cette sagesse.",
+    "see_all": "Tous les commentaires"
   },
   "about": {
     "label": "À propos",

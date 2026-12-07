@@ -8770,3 +8770,15 @@ The sidebar's own collapse-to-icons (logo click) is unchanged.
 
 `components/home/wisdom-reactions.tsx`: the two sign-in links (heart when signed out, "Sign in to like or comment") now go to `/auth/login?redirect=<current path>` instead of `/auth/login`, so after signing in (email or Google — login-form.tsx and GoogleSignInButton already honour `redirect`, same-site paths only) the reader is back on the home page (hero card) or on the page where they used the header pop-up — not sent to /member.
 **Verified:** tsc + eslint clean.
+
+## 2026-12-07 - Daily Wisdom: like and comment from the card's front
+
+`components/home/hero-rooms.tsx`: new `WisdomFrontActions` layer over the bottom of the wisdom card's front (its own
+element — the front face is a button and cannot hold buttons; `inert` unless the card is in front and not turned):
+blue heart like button (signed out → sign-in link with `?redirect=` back here), comment count + "All comments"
+(turns the card over to the full list), the newest comment on one line, and a one-line comment box with Send
+(Enter sends). The front face keeps 118 px free at the bottom for it. The button under the stack now reads
+"All comments". Shared logic moved to `useWisdomActions` (components/home/use-wisdom-reactions.ts: like with
+optimistic update, post, remove → shared store), also used by `WisdomReactionsBar`. New key
+`daily_wisdom.see_all` (en/fr/rw).
+**Verified:** tsc + eslint clean; screenshot of the hero front (signed out): ♡ 0 · 💬 0 All comments · sign-in link.

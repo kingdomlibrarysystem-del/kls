@@ -7,7 +7,7 @@ import { Heart, Loader2, MessageCircle, Send, Trash2 } from 'lucide-react'
 import { useAuth } from '@/contexts/auth-context'
 import { useLanguage } from '@/contexts/language-context'
 import { cn } from '@/lib/utils'
-import { setWisdomReactions, useWisdomReactions } from './use-wisdom-reactions'
+import { useWisdomActions, useWisdomReactions } from './use-wisdom-reactions'
 
 interface WisdomReactionsBarProps {
   verseId: string
@@ -39,43 +39,20 @@ export function WisdomReactionsBar({ verseId, dateKey, tone = 'light', onInterac
   const loginHref = `/auth/login?redirect=${encodeURIComponent(pathname || '/')}`
   // Shared with the card's front summary and the header pop-up; already loaded when this appears.
   const { data } = useWisdomReactions(verseId, dateKey)
-  const setData = (next: Parameters<typeof setWisdomReactions>[2]) => setWisdomReactions(verseId, dateKey, next)
+  const actions = useWisdomActions(verseId, dateKey)
+  const { busy, error } = actions
   const [open, setOpen] = useState(defaultOpen)
   const [text, setText] = useState('')
-  const [busy, setBusy] = useState<'like' | 'comment' | string | null>(null)
-  const [error, setError] = useState('')
   const dark = tone === 'dark'
   const paper = tone === 'paper'
 
-  const send = async (key: string, url: string, init: RequestInit) => {
-    setBusy(key)
-    setError('')
-    try {
-      const res = await fetch(url, { headers: { 'Content-Type': 'application/json' }, ...init })
-      const json = await res.json()
-      if (!res.ok || json.code !== 'success') throw new Error(json.message ?? 'Something went wrong')
-      setData(json.data)
-      return true
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Something went wrong')
-      return false
-    } finally {
-      setBusy(null)
-    }
-  }
-
-  const like = () => {
-    onInteract?.()
-    // Show the change at once; the server's answer then confirms the real count.
-    setData((d) => ({ ...d, liked: !d.liked, likes: d.likes + (d.liked ? -1 : 1) }))
-    void send('like', '/api/daily-wisdom/reactions/like', { method: 'POST', body: JSON.stringify({ verseId, date: dateKey }) })
-  }
+  const like = () => { onInteract?.(); actions.like() }
   const post = async () => {
     if (!text.trim()) return
     onInteract?.()
-    if (await send('comment', '/api/daily-wisdom/reactions/comments', { method: 'POST', body: JSON.stringify({ verseId, date: dateKey, text }) })) setText('')
+    if (await actions.post(text)) setText('')
   }
-  const remove = (id: string) => send(id, `/api/daily-wisdom/reactions/comments/${id}`, { method: 'DELETE' })
+  const remove = (id: string) => actions.remove(id)
 
   const pill = cn(
     'inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-sm font-semibold transition-colors',

@@ -1,14 +1,16 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { useRouter } from 'next/navigation'
-import { BookHeart, BookOpen, Heart, MessageCircle, RotateCw } from 'lucide-react'
+import Link from 'next/link'
+import { usePathname, useRouter } from 'next/navigation'
+import { BookHeart, BookOpen, Heart, Loader2, MessageCircle, RotateCw, Send } from 'lucide-react'
+import { useAuth } from '@/contexts/auth-context'
 import { RemoteImage } from '@/components/ui/remote-image'
 import { useLanguage } from '@/contexts/language-context'
 import { localDateKey, type TodayVerse } from '@/lib/daily-wisdom-shared'
 import { cn } from '@/lib/utils'
 import { LIKE_BLUE, WisdomReactionsBar } from './wisdom-reactions'
-import { useWisdomReactions } from './use-wisdom-reactions'
+import { useWisdomActions, useWisdomReactions } from './use-wisdom-reactions'
 
 export interface HeroBook {
   id: string
@@ -118,9 +120,15 @@ export function HeroRooms({ books }: { books: HeroBook[] }) {
                     className="absolute inset-0 overflow-hidden rounded-[18px] text-left shadow-[0_40px_80px_-28px_rgba(0,0,0,0.75)] [backface-visibility:hidden]"
                   >
                     {item.kind === 'book' && <BookFront book={item.book} />}
-                    {item.kind === 'wisdom' && <WisdomFront verse={verse} dateKey={dateKey} label={t('hero.verse_of_day')} fallbackText={t('hero.bible_verse')} fallbackRef={t('hero.bible_ref')} hint={t('hero.wisdom_flip_hint')} />}
+                    {item.kind === 'wisdom' && <WisdomFront verse={verse} label={t('hero.verse_of_day')} fallbackText={t('hero.bible_verse')} fallbackRef={t('hero.bible_ref')} />}
                     {item.kind === 'library' && <LibraryFront label={t('hero.library_tag')} />}
                   </button>
+                  {/* Like and comment right on the front (no need to turn the card); only the card in front can be used. */}
+                  {item.kind === 'wisdom' && verse && (
+                    <div className="absolute inset-x-0 bottom-0 [backface-visibility:hidden]" inert={slot !== 0 || showBack}>
+                      <WisdomFrontActions verse={verse} dateKey={dateKey} onInteract={() => setAuto(false)} onShowAll={() => { setAuto(false); setFlipped(true) }} />
+                    </div>
+                  )}
                   {/* Back face — only the wisdom card turns over (to its likes and comments). */}
                   {item.kind === 'wisdom' && (
                     <div className="absolute inset-0 overflow-hidden rounded-[18px] shadow-[0_40px_80px_-28px_rgba(0,0,0,0.75)] [backface-visibility:hidden] [transform:rotateY(180deg)]">
@@ -141,7 +149,7 @@ export function HeroRooms({ books }: { books: HeroBook[] }) {
             onClick={() => { setAuto(false); setFlipped((f) => !f) }}
             className="inline-flex h-10 items-center gap-2 rounded-full border border-[#f6efe0]/30 bg-white/5 px-4 text-sm font-semibold text-[#f6efe0] transition hover:bg-white/10"
           >
-            <RotateCw className="size-4" /> {flipped ? t('hero.card_front') : t('hero.wisdom_react')}
+            <RotateCw className="size-4" /> {flipped ? t('hero.card_front') : t('daily_wisdom.see_all')}
           </button>
         ) : null}
         <div className="flex gap-1.5" role="group" aria-label={t('hero.books_pick')}>
@@ -188,12 +196,9 @@ function wisdomTextSize(length: number) {
   return 'text-xl'
 }
 
-function WisdomFront({ verse, dateKey, label, fallbackText, fallbackRef, hint }: { verse: TodayVerse | null | undefined; dateKey: string; label: string; fallbackText: string; fallbackRef: string; hint: string }) {
+function WisdomFront({ verse, label, fallbackText, fallbackRef }: { verse: TodayVerse | null | undefined; label: string; fallbackText: string; fallbackRef: string }) {
   const text = verse ? verse.text : fallbackText
   const reference = verse ? verse.reference : fallbackRef.replace(/^[—–-]\s*/, '')
-  // Loaded as soon as the card shows (shared with the back), so the summary and the back are ready.
-  const { data } = useWisdomReactions(verse?.id, verse?.date || dateKey)
-  const latest = data.comments.slice(0, 2)
   return (
     <span className={cn('relative flex size-full flex-col p-5 sm:p-6', WISDOM_CARD)} style={WISDOM_GLOW}>
       <span aria-hidden className="absolute inset-2.5 rounded-[12px] border border-[#a07830]/30" />
@@ -215,26 +220,81 @@ function WisdomFront({ verse, dateKey, label, fallbackText, fallbackRef, hint }:
         </span>
       )}
 
-      {/* Likes and comments in short: the counts and the newest comments, one line each. */}
-      {verse && (
-        <span className="relative shrink-0 border-t border-[#12304a]/10 pt-2">
-          <span className="flex items-center justify-center gap-4 text-xs font-semibold text-[#12304a]">
-            <span className="inline-flex items-center gap-1">
-              <Heart className="size-4" fill={data.liked ? LIKE_BLUE : 'none'} color={LIKE_BLUE} aria-hidden /> {data.likes}
-            </span>
-            <span className="inline-flex items-center gap-1">
-              <MessageCircle className="size-4 text-[#2a5f8f]" aria-hidden /> {data.comments.length}
-            </span>
-          </span>
-          {latest.map((c) => (
-            <span key={c.id} className="mt-1 block truncate text-left text-[11px] text-[#12304a]/75">
-              <span className="font-bold text-[#12304a]">{c.userName}:</span> {c.text}
-            </span>
-          ))}
-          <span className="mt-1 block text-center text-[11px] text-[#12304a]/50">{hint}</span>
-        </span>
-      )}
+      {/* Room for the like / comment layer drawn over the bottom of the card (WisdomFrontActions). */}
+      {verse && <span aria-hidden className="h-[118px] shrink-0" />}
     </span>
+  )
+}
+
+/**
+ * The bottom of the wisdom card's front: like, comment count (opens all the
+ * comments on the back), the newest comment, and a one-line comment box — so
+ * liking and commenting never need the card turned over. Signed-out readers
+ * get a sign-in link that brings them back to this page.
+ */
+function WisdomFrontActions({ verse, dateKey, onInteract, onShowAll }: { verse: TodayVerse; dateKey: string; onInteract: () => void; onShowAll: () => void }) {
+  const { t } = useLanguage()
+  const { isAuthenticated } = useAuth()
+  const pathname = usePathname()
+  const day = verse.date || dateKey
+  // Loaded as soon as the card shows (shared with the back and the header pop-up).
+  const { data } = useWisdomReactions(verse.id, day)
+  const actions = useWisdomActions(verse.id, day)
+  const [text, setText] = useState('')
+  const loginHref = `/auth/login?redirect=${encodeURIComponent(pathname || '/')}`
+  const newest = data.comments[0]
+
+  const send = async () => {
+    if (!text.trim()) return
+    onInteract()
+    if (await actions.post(text)) setText('')
+  }
+
+  return (
+    <div className="mx-5 mb-4 border-t border-[#12304a]/10 pt-2 text-[#12304a] sm:mx-6">
+      <div className="flex items-center justify-center gap-2 text-sm font-semibold">
+        {isAuthenticated ? (
+          <button type="button" onClick={() => { onInteract(); actions.like() }} aria-pressed={data.liked} aria-label={data.liked ? t('daily_wisdom.unlike') : t('daily_wisdom.like')} className="inline-flex h-8 items-center gap-1.5 rounded-full px-3 transition hover:bg-[#12304a]/10">
+            <Heart className={cn('size-[18px] transition-transform', data.liked && 'scale-110')} fill={data.liked ? LIKE_BLUE : 'none'} color={LIKE_BLUE} /> {data.likes}
+          </button>
+        ) : (
+          <Link href={loginHref} aria-label={t('daily_wisdom.sign_in_to_react')} className="inline-flex h-8 items-center gap-1.5 rounded-full px-3 transition hover:bg-[#12304a]/10">
+            <Heart className="size-[18px]" color={LIKE_BLUE} /> {data.likes}
+          </Link>
+        )}
+        <button type="button" onClick={onShowAll} className="inline-flex h-8 items-center gap-1.5 rounded-full px-3 transition hover:bg-[#12304a]/10" aria-label={t('daily_wisdom.see_all')}>
+          <MessageCircle className="size-[18px] text-[#2a5f8f]" /> {data.comments.length}
+          <span className="text-xs font-semibold text-[#2a5f8f] underline-offset-2 hover:underline">{t('daily_wisdom.see_all')}</span>
+        </button>
+      </div>
+
+      {newest && (
+        <p className="mt-1 truncate text-[11px] text-[#12304a]/75">
+          <span className="font-bold text-[#12304a]">{newest.userName}:</span> {newest.text}
+        </p>
+      )}
+
+      {isAuthenticated ? (
+        <div className="mt-1.5 flex items-center gap-1.5">
+          <input
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            onFocus={onInteract}
+            onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void send() } }}
+            maxLength={500}
+            placeholder={t('daily_wisdom.write_comment')}
+            aria-label={t('daily_wisdom.write_comment')}
+            className="h-9 min-w-0 flex-1 rounded-full border border-[#12304a]/20 bg-white px-3 text-sm text-[#12304a] outline-none placeholder:text-[#12304a]/45 focus:ring-2 focus:ring-primary/40"
+          />
+          <button type="button" onClick={() => void send()} disabled={!text.trim() || actions.busy === 'comment'} aria-label={t('daily_wisdom.post')} className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary text-[#0b2136] transition hover:bg-primary/90 disabled:opacity-50">
+            {actions.busy === 'comment' ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}
+          </button>
+        </div>
+      ) : (
+        <Link href={loginHref} className="mt-1.5 block text-center text-xs font-semibold text-[#2a5f8f] hover:underline">{t('daily_wisdom.sign_in_to_react')}</Link>
+      )}
+      {actions.error && <p className="mt-1 text-center text-[11px] text-red-600">{actions.error}</p>}
+    </div>
   )
 }
 

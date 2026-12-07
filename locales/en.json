@@ -225,7 +225,8 @@
     "sign_in_to_react": "Sign in to like or comment",
     "no_comments": "No comments yet — be the first.",
     "delete_comment": "Delete comment",
-    "gone_note": "Likes and comments disappear at the end of the day, with this wisdom."
+    "gone_note": "Likes and comments disappear at the end of the day, with this wisdom.",
+    "see_all": "All comments"
   },
   "about": {
     "label": "About Us",

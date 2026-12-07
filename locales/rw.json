@@ -226,7 +226,8 @@
     "sign_in_to_react": "Injira kugira ngo ukunde cyangwa utange igitekerezo",
     "no_comments": "Nta gitekerezo kiratangwa — ba uwa mbere.",
     "delete_comment": "Siba igitekerezo",
-    "gone_note": "Ibyo bakunze n'ibitekerezo bisibwa umunsi urangiye, hamwe n'iyi mpamba."
+    "gone_note": "Ibyo bakunze n'ibitekerezo bisibwa umunsi urangiye, hamwe n'iyi mpamba.",
+    "see_all": "Ibitekerezo byose"
   },
   "about": {
     "label": "Ibyerekeye",
