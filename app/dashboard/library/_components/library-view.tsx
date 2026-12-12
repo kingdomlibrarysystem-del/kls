@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { PlusCircle, AlertTriangle } from 'lucide-react'
+import { PlusCircle, AlertTriangle, Archive } from 'lucide-react'
 import { PageHeader } from '@/components/ui/page-header'
 import { Skeleton } from '@/components/ui/skeleton'
 import { EmptyState } from '@/components/ui/empty-state'
@@ -9,8 +9,9 @@ import { ElegantButton } from '@/components/ui/elegant-button'
 import { useCategories } from '@/lib/kcs-taxonomy/use-categories'
 import { useMediaTypes } from '@/lib/client/use-media-types'
 import { mediaCapabilities } from '@/lib/media-types-shared'
-import { type Resource } from './resources-data'
-import { useResources, addResource, updateResource, archiveResource } from './use-resources'
+import { type Resource, type ResourceKind } from './resources-data'
+import { useResources, addResource, updateResource, archiveResource, restoreResource, deleteResourcePermanently } from './use-resources'
+import { DeleteResourceModal } from './delete-resource-modal'
 import { ReviewDraftModal } from './review-draft-modal'
 import type { CollectionOption } from '@/lib/data/klp-register'
 import { ResourcesStats } from './resources-stats'
@@ -23,19 +24,28 @@ import type { ResourceFormData } from './resource-form-schema'
  * Book Inventory: full CRUD over the shared resources store — Create (via
  * modal, posted to the real Resource API), Details (existing modal, now
  * wired to Edit), Edit (pre-filled modal writing back via PATCH),
- * soft-Delete (Archive, a PATCH of `status`, already functional and left
- * unchanged in spirit). The public library browse/detail pages read this
+ * Archive = the book's Trash (a PATCH of `status`: hidden from readers,
+ * nothing erased), listed in its own Archive tab with Restore and — for
+ * admins — Delete Permanently (cannot be undone), like the users' Trash. The public library browse/detail pages read this
  * same store, so changes here are immediately visible there.
  */
 interface LibraryViewProps {
   /** Admin or a role with library:approve — resolved on the server. */
   canApprove: boolean
+  /** Admin only: Delete Permanently. */
+  isAdmin?: boolean
   /** KLP collections (admin-managed), loaded on the server. */
   collections: CollectionOption[]
 }
 
-export function LibraryView({ canApprove, collections }: LibraryViewProps) {
+export function LibraryView({ canApprove, isAdmin = false, collections }: LibraryViewProps) {
+  const [tab, setTab] = useState<'books' | 'archive'>('books')
   const [statusFilter, setStatusFilter] = useState<Resource['status'] | 'all'>('all')
+  const [kindFilter, setKindFilter] = useState<ResourceKind | 'all'>('all')
+  const [deleting, setDeleting] = useState<Resource | null>(null)
+  // One random key per "Add Resource" form: a resend of the same form returns the book already made (no duplicates).
+  const [submissionKey, setSubmissionKey] = useState('')
+  const [deleteBusy, setDeleteBusy] = useState(false)
   const [typeFilter, setTypeFilter] = useState('all')
   const [toast, setToast] = useState('')
   const [formOpen, setFormOpen] = useState(false)
@@ -51,17 +61,41 @@ export function LibraryView({ canApprove, collections }: LibraryViewProps) {
 
   const showToast = (msg: string) => { setToast(msg); setTimeout(() => setToast(''), 5000) }
   const drafts = data.filter((r) => r.status === 'draft').length
+  const live = data.filter((r) => r.status !== 'archived')
+  const archived = data.filter((r) => r.status === 'archived')
 
   const handleArchive = async (r: Resource) => {
     try {
       await archiveResource(r.id)
-      showToast(`"${r.title}" archived.`)
+      showToast(`"${r.title}" moved to the Archive. You can restore it from the Archive tab.`)
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Could not archive this resource — please try again.')
     }
   }
 
-  const openCreate = () => { setEditing(null); setFormOpen(true) }
+  const handleRestore = async (r: Resource) => {
+    try {
+      await restoreResource(r)
+      showToast(`Restored "${r.title}" — readers can see it again.`)
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Could not restore this resource — please try again.')
+    }
+  }
+
+  const handleDeletePermanently = async (r: Resource) => {
+    setDeleteBusy(true)
+    try {
+      showToast(await deleteResourcePermanently(r.id))
+      setDeleting(null)
+    } catch (err) {
+      setDeleting(null)
+      showToast(err instanceof Error ? err.message : 'Could not delete this resource — please try again.')
+    } finally {
+      setDeleteBusy(false)
+    }
+  }
+
+  const openCreate = () => { setEditing(null); setSubmissionKey(crypto.randomUUID()); setFormOpen(true) }
   const openEdit = (r: Resource) => { setEditing(r); setFormOpen(true) }
 
   const handleSave = async (formData: ResourceFormData, editingId: string | null) => {
@@ -88,7 +122,7 @@ export function LibraryView({ canApprove, collections }: LibraryViewProps) {
           availableQty: formData.totalQty,
           coverImages: [coverImage],
           ...fileFields,
-        })
+        }, submissionKey)
         // A TEXT book authored with real markdown gets its real Chapter
         // rows right away — sequentially, so each POST's server-side
         // `order` assignment (next after this resource's last) lands in the
@@ -98,7 +132,9 @@ export function LibraryView({ canApprove, collections }: LibraryViewProps) {
         // The Resource already exists by this point, so a chapter failure here
         // would otherwise leave an orphaned, unreadable book AND still report
         // success. The error is caught below and surfaced instead.
-        await createResourceChapters(created.id, realChapters)
+        // A resend (the first save's answer was lost) may already have some chapters: bring them in line instead of adding again.
+        if (created.replayed) await syncResourceChapters(created.id, realChapters)
+        else await createResourceChapters(created.id, realChapters)
         showToast(`Saved "${formData.title}" as a draft${realChapters.length ? ` with ${realChapters.length} chapter${realChapters.length === 1 ? '' : 's'}` : ''}. Readers will see it once an admin approves it.`)
       }
       setFormOpen(false)
@@ -148,17 +184,44 @@ export function LibraryView({ canApprove, collections }: LibraryViewProps) {
         </div>
       )}
 
+      {/* Books | Archive (the books' Trash) — like the users' list and its Trash tab. */}
+      <div role="tablist" className="mb-4 flex gap-1 border-b border-w-300 dark:border-border">
+        {([['books', `Books (${live.length})`], ['archive', `Archive (${archived.length})`]] as const).map(([key, label]) => (
+          <button
+            key={key}
+            role="tab"
+            aria-selected={tab === key}
+            onClick={() => setTab(key)}
+            className={`-mb-px flex items-center gap-1.5 border-b-2 px-4 py-2 font-lato text-sm font-semibold transition-colors ${tab === key ? 'border-w-950 text-w-950 dark:border-primary dark:text-primary' : 'border-transparent text-w-600 hover:text-w-950 dark:text-muted-foreground'}`}
+          >
+            {key === 'archive' && <Archive size={15} />} {label}
+          </button>
+        ))}
+      </div>
+      {tab === 'archive' && (
+        <p className="mb-3 font-lato text-sm text-w-700 dark:text-muted-foreground">
+          Archived books are hidden from readers and nothing is erased. Restore puts a book back in the library{isAdmin ? '; Delete Permanently removes it for good (it cannot be restored).' : '. Only an admin can delete a book permanently.'}
+        </p>
+      )}
+
       <ResourcesTable
-        data={data}
+        data={tab === 'archive' ? archived : live}
+        mode={tab}
         statusFilter={statusFilter}
         typeFilter={typeFilter}
+        kindFilter={kindFilter}
         onStatusFilterChange={setStatusFilter}
         onTypeFilterChange={setTypeFilter}
+        onKindFilterChange={setKindFilter}
         onEdit={openEdit}
         onArchive={handleArchive}
+        onRestore={handleRestore}
+        onDeletePermanently={isAdmin ? setDeleting : undefined}
         canApprove={canApprove}
         onReview={setReviewing}
       />
+
+      <DeleteResourceModal resource={deleting} busy={deleteBusy} onClose={() => setDeleting(null)} onConfirm={(r) => void handleDeletePermanently(r)} />
 
       <ReviewDraftModal
         resource={reviewing}

@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
-import { BookX, CheckCircle2, XCircle, LogIn, Film, Package, BookOpenCheck, AlertTriangle, ShoppingCart, Check } from 'lucide-react'
+import { BookX, CheckCircle2, XCircle, Film, Package, BookOpenCheck, AlertTriangle, ShoppingCart, Check } from 'lucide-react'
 import { Skeleton } from '@/components/ui/skeleton'
 import { EmptyState } from '@/components/ui/empty-state'
 import { UniversalButton } from '@/components/ui/universal-button'
@@ -213,7 +213,7 @@ export function PublicationDetailView({ id }: PublicationDetailViewProps) {
                 fullWidth
                 icon={<BookOpenCheck size={15} />}
               >
-                {price > 0 ? (isAuthenticated ? 'Preview' : 'Sign In to Preview') : (isAuthenticated ? 'Read Online' : 'Sign In to Read')}
+                {price > 0 ? 'Preview' : 'Read Online'}
               </UniversalButton>
             )}
 
@@ -250,19 +250,20 @@ export function PublicationDetailView({ id }: PublicationDetailViewProps) {
             ) : !isAuthenticated ? (
               <>
                 <div className="grid grid-cols-2 gap-3">
+                  {/* Same buttons as for a signed-in reader; without a session they open the sign-in page (and come back here). */}
                   <UniversalButton
                     href={`/auth/login?redirect=${encodeURIComponent(`/library/${id}`)}`}
                     variant={isReadable ? 'outline' : 'primary'}
-                    icon={<LogIn size={15} />}
+                    icon={<ShoppingCart size={15} />}
                   >
-                    Sign In to Borrow
+                    Borrow — {borrowPrice > 0 ? `${borrowPrice.toLocaleString()} RWF` : 'Free'}
                   </UniversalButton>
                   <UniversalButton
                     href={`/auth/login?redirect=${encodeURIComponent(`/library/${id}`)}`}
                     variant="outline"
-                    icon={<LogIn size={15} />}
+                    icon={<ShoppingCart size={15} />}
                   >
-                    Sign In to Reserve
+                    Reserve — {price > 0 ? `${price.toLocaleString()} RWF` : 'Free'}
                   </UniversalButton>
                 </div>
                

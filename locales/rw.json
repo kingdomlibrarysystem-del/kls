@@ -1058,5 +1058,12 @@
     "next": "Ikurikira",
     "page_of": "Urupapuro {p} kuri {t}",
     "in_lesson": "Isomo ryo muri {course}"
+  },
+  "media_filter": {
+    "label": "Hitamo ubwoko",
+    "all": "Byose",
+    "documents": "Inyandiko",
+    "audio": "Amajwi",
+    "video": "Amashusho"
   }
 }

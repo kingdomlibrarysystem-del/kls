@@ -1,7 +1,8 @@
 'use client'
 
+import { useState } from 'react'
 import Link from 'next/link'
-import { BookOpen, Eye, ArrowRight } from 'lucide-react'
+import { BookOpen, Eye, ArrowRight, FileText, Headphones, PlayCircle } from 'lucide-react'
 import { RemoteImage } from '@/components/ui/remote-image'
 import { useLanguage } from '@/contexts/language-context'
 import type { TrendingBook } from '@/lib/data/home'
@@ -15,10 +16,21 @@ import type { TrendingBook } from '@/lib/data/home'
  * a book (cover or Read) is counted as a view by the book page itself
  * (RecordResourceView), for signed-in and signed-out visitors alike.
  */
-export function TrendingBooks({ books }: { books: TrendingBook[] }) {
-  const { t } = useLanguage()
+type KindFilter = 'all' | NonNullable<TrendingBook['kind']>
 
-  if (books.length === 0) return null
+export function TrendingBooks({ books: allBooks }: { books: TrendingBook[] }) {
+  const { t } = useLanguage()
+  // Documents / Audio / Video filter; a kind only shows when this section has such a book.
+  const [kind, setKind] = useState<KindFilter>('all')
+
+  if (allBooks.length === 0) return null
+  const books = kind === 'all' ? allBooks : allBooks.filter((b) => b.kind === kind)
+  const kinds = ([
+    ['all', t('media_filter.all'), BookOpen],
+    ['document', t('media_filter.documents'), FileText],
+    ['audio', t('media_filter.audio'), Headphones],
+    ['video', t('media_filter.video'), PlayCircle],
+  ] as const).filter(([k]) => k === 'all' || allBooks.some((b) => b.kind === k))
 
   return (
     <section className="bg-white px-4 py-12 dark:bg-[#0a0d1a]">
@@ -39,6 +51,22 @@ export function TrendingBooks({ books }: { books: TrendingBook[] }) {
             {t('common.explore_more')} <ArrowRight size={14} />
           </Link>
         </div>
+
+        {kinds.length > 2 && (
+          <div className="mb-6 flex flex-wrap gap-2" role="group" aria-label={t('media_filter.label')}>
+            {kinds.map(([key, label, Icon]) => (
+              <button
+                key={key}
+                type="button"
+                onClick={() => setKind(key)}
+                aria-pressed={kind === key}
+                className={`inline-flex h-9 items-center gap-1.5 rounded-full border px-4 font-lato text-sm font-semibold transition ${kind === key ? 'border-[#12304a] bg-[#12304a] text-[#f6efe0] dark:border-primary dark:bg-primary dark:text-[#0b2136]' : 'border-w-300 bg-white text-w-700 hover:border-w-600 hover:text-w-950 dark:border-gray-700 dark:bg-transparent dark:text-gray-300'}`}
+              >
+                <Icon size={15} /> {label}
+              </button>
+            ))}
+          </div>
+        )}
 
         <ul className="grid grid-cols-2 gap-x-4 gap-y-8 sm:gap-x-5 md:grid-cols-5">
           {books.map((book, i) => (

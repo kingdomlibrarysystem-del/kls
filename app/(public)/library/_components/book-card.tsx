@@ -115,7 +115,7 @@ export function BookCard({ book }: { book: Resource }) {
               </UniversalButton>
             ) : (
               <UniversalButton href={readHref} variant="primary" size="sm" fullWidth icon={<BookOpenCheck size={13} />}>
-                {book.price > 0 ? 'Sign In to Preview' : 'Sign In to Read'}
+                {book.price > 0 ? 'Preview' : 'Read Online'}
               </UniversalButton>
             )
           )}

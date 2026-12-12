@@ -152,13 +152,23 @@ export const POST = withErrorHandling('/api/resources', 'POST', async (request: 
     if (!officialIsbn) throw new ApiError('That ISBN is not valid — check the digits (ISBN-13 or ISBN-10), or leave it empty while it is pending.', 400)
   }
 
-  // A double click / slow network re-sending the same form must not create a second copy.
-  const justAdded = await prisma.resource.findFirst({
-    // Same person, title, author AND media type (an audio edition of a text book is a real new item).
-    where: { createdById: auth.session.userId, title: body.title, author: body.author, mediaType, createdAt: { gte: new Date(Date.now() - 2 * 60_000) } },
-    select: { id: true },
+  // A resend of the same form must not create a second copy. The form sends one random key per
+  // "Add Resource" (header Idempotency-Key): if a weak network lost the first answer and the form is
+  // sent again — even minutes later — the book made the first time is returned instead of a new one.
+  // Without a key (older clients), the same person adding the same title + author + media type
+  // within 2 minutes counts as the same submission. Either way the answer is the existing book
+  // (`replayed: true`), so the form simply finishes.
+  const submissionKey = request.headers.get('idempotency-key')?.trim().slice(0, 100) || null
+  const alreadyAdded = await prisma.resource.findFirst({
+    where: submissionKey
+      ? { createdById: auth.session.userId, submissionKey }
+      // Same person, title, author AND media type (an audio edition of a text book is a real new item).
+      : { createdById: auth.session.userId, title: body.title, author: body.author, mediaType, createdAt: { gte: new Date(Date.now() - 2 * 60_000) } },
   })
-  if (justAdded) throw new ApiError('This book was just added — it is already in the list as a draft.', 409)
+  if (alreadyAdded) {
+    const chapterCount = await prisma.chapter.count({ where: { resourceId: alreadyAdded.id } })
+    return NextResponse.json({ data: serializeResource(alreadyAdded, chapterCount), replayed: true, message: 'This book was already saved — it is in the list as a draft.', code: 'success', status: 200 })
+  }
 
   // The legacy unique `isbn` column becomes an internal record key — never a self-made ISBN.
   const id = newObjectId()
@@ -196,6 +206,7 @@ export const POST = withErrorHandling('/api/resources', 'POST', async (request: 
       klpFormat: body.klpFormat || null,
       officialIsbn,
       createdById: auth.session.userId,
+      submissionKey,
     },
   })
 

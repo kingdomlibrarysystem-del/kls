@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
-import { Download, Headphones, Loader2, Lock, LogIn, Maximize, Pause, Play, RotateCcw, RotateCw, Video } from 'lucide-react'
+import { Download, Headphones, Loader2, Lock, Maximize, Pause, Play, RotateCcw, RotateCw, Video } from 'lucide-react'
 import { buttonVariants } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { playableKind, youtubeId } from '@/lib/media-embed'
@@ -53,10 +53,11 @@ export function ResourceMediaPlayer({ resource, isAuthenticated, signInHref }: R
   if (authLoading && !isAuthenticated) {
     body = <Skeleton className={kind === 'video' ? 'aspect-video w-full rounded-lg' : 'h-14 w-full rounded-lg'} />
   } else if (!isAuthenticated) {
+    // Just the action; without a session it opens the sign-in page (which brings the reader back here).
     body = (
-      <Gate icon={LogIn} text={`Sign in to ${verb} to “${resource.title}”.`}>
-        <Link href={signInHref} className={buttonVariants({ size: 'sm' })}>Sign in to {verb}</Link>
-      </Gate>
+      <Link href={signInHref} className={buttonVariants({ className: 'w-full' })}>
+        <Icon /> {kind === 'video' ? 'Watch' : 'Listen'}
+      </Link>
     )
   } else if (access === 'checking') {
     body = <Skeleton className={kind === 'video' ? 'aspect-video w-full rounded-lg' : 'h-14 w-full rounded-lg'} />

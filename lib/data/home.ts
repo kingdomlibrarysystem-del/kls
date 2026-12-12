@@ -11,6 +11,8 @@ export interface TrendingBook {
   cover: string | null
   /** Unique viewers (ResourceView rows). */
   views: number
+  /** Document / audio / video (resourceKind), for the section's media filter; null when it has nothing to read or play yet. */
+  kind: 'document' | 'audio' | 'video' | null
 }
 
 /** A newly added book for the hero's rooms (needs a cover to be shown). */
@@ -110,7 +112,7 @@ export async function getTrendingBooks(limit = TRENDING_BOOKS_LIMIT): Promise<Tr
     .catch(() => [] as { resourceId: string; _count: { _all: number } }[])
   const viewsById = new Map(viewGroups.map((g) => [g.resourceId, g._count._all]))
 
-  const select = { id: true, title: true, coverImages: true } as const
+  const select = { id: true, title: true, coverImages: true, documentUrl: true, audioUrl: true, videoUrl: true, _count: { select: { chapters: true } } } as const
   const [viewed, newest] = await Promise.all([
     viewsById.size
       ? prisma.resource.findMany({ where: { id: { in: [...viewsById.keys()] }, status: { notIn: ['ARCHIVED', 'DRAFT'] } }, select })
@@ -121,7 +123,9 @@ export async function getTrendingBooks(limit = TRENDING_BOOKS_LIMIT): Promise<Tr
   const ranked = [...viewed].sort((a, b) => (viewsById.get(b.id) ?? 0) - (viewsById.get(a.id) ?? 0))
   const seen = new Set(ranked.map((r) => r.id))
   const merged = [...ranked, ...newest.filter((r) => !seen.has(r.id))].slice(0, limit)
-  return merged.map((r) => ({ id: r.id, title: r.title, cover: r.coverImages[0] ?? null, views: viewsById.get(r.id) ?? 0 }))
+  // Same rule as resourceKind() (resources-data.ts): a recording first, else readable (file or chapters).
+  const kindOf = (r: (typeof merged)[number]) => (r.videoUrl ? 'video' : r.audioUrl ? 'audio' : r.documentUrl || r._count.chapters > 0 ? 'document' : null) as TrendingBook['kind']
+  return merged.map((r) => ({ id: r.id, title: r.title, cover: r.coverImages[0] ?? null, views: viewsById.get(r.id) ?? 0, kind: kindOf(r) }))
 }
 
 /**

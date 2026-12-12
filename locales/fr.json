@@ -1058,5 +1058,12 @@
     "next": "Suivant",
     "page_of": "Page {p} sur {t}",
     "in_lesson": "Leçon du cours {course}"
+  },
+  "media_filter": {
+    "label": "Filtrer par média",
+    "all": "Tout",
+    "documents": "Documents",
+    "audio": "Audio",
+    "video": "Vidéo"
   }
 }

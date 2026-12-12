@@ -339,6 +339,10 @@ model Resource {
   klpFormat               String?
   /// Approval trail for the DRAFT -> published step.
   createdById             String?           @db.ObjectId
+  /// One "Add Resource" form submission (a random key the form sends). A resend of the
+  /// same form — e.g. after a weak network lost the first answer — returns this book
+  /// instead of creating a duplicate (POST /api/resources).
+  submissionKey           String?
   approvedById            String?           @db.ObjectId
   approvedAt              DateTime?
   /// Why an approver sent the draft back (shown to staff on the draft).
@@ -429,6 +433,7 @@ model Resource {
 
   // Performance: indexes for the per-user / per-parent lists and sorts the API runs.
   @@index([categoryId])
+  @@index([createdById, submissionKey])
   @@index([status])
   @@index([klpCode])
   @@index([libraryId])

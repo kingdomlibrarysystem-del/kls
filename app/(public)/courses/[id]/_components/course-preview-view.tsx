@@ -122,7 +122,7 @@ export function CoursePreviewView({ id }: CoursePreviewViewProps) {
         </ElegantButton>
       ) : (
         <Link href={loginHref}>
-          <ElegantButton variant="primary" aria-label="Sign In to Enroll">Sign In to Enroll</ElegantButton>
+          <ElegantButton variant="primary" aria-label="Enroll in this course">Enroll Now</ElegantButton>
         </Link>
       )}
     </div>

@@ -1,6 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
-import { Eye, Pencil, Archive, BookOpenCheck, Package, MessageCircle, ShieldCheck } from "lucide-react";
+import { Eye, Pencil, Archive, BookOpenCheck, Package, MessageCircle, ShieldCheck, RotateCcw, Trash2 } from "lucide-react";
 import { DataTable, type Column } from "@/components/ui/data-table";
 import { UniversalButton } from "@/components/ui/universal-button";
 import { getCategoryById } from "@/lib/kcs-taxonomy";
@@ -8,7 +8,9 @@ import {
   statusConfig,
   bindingTypeLabels,
   isResourceReadable,
+  resourceKind,
   type Resource,
+  type ResourceKind,
 } from "./resources-data";
 import { useMediaTypes } from "@/lib/client/use-media-types";
 import { mediaCapabilities, mediaTypeName } from "@/lib/media-types-shared";
@@ -24,6 +26,14 @@ interface ResourcesTableProps {
   /** Admin / library:approve — shows "Review" on drafts. */
   canApprove?: boolean;
   onReview?: (resource: Resource) => void;
+  /** "Documents / Audio / Video" filter. */
+  kindFilter: ResourceKind | "all";
+  onKindFilterChange: (value: ResourceKind | "all") => void;
+  /** "books" = the live list (no archived); "archive" = the Archive (Trash) tab with Restore. */
+  mode?: "books" | "archive";
+  onRestore?: (resource: Resource) => void;
+  /** Admin only — opens the permanent-delete confirmation. */
+  onDeletePermanently?: (resource: Resource) => void;
 }
 
 /** DataTable of library resources with View/Edit/Archive row actions and status/type filters. */
@@ -37,14 +47,31 @@ export function ResourcesTable({
   onArchive,
   canApprove = false,
   onReview,
+  kindFilter,
+  onKindFilterChange,
+  mode = "books",
+  onRestore,
+  onDeletePermanently,
 }: ResourcesTableProps) {
   const { mediaTypes } = useMediaTypes();
+  const archive = mode === "archive";
   const tableData = data.filter((r) => {
-    const matchStatus = statusFilter === "all" || r.status === statusFilter;
+    const matchStatus = archive || statusFilter === "all" || r.status === statusFilter;
     const matchType =
       typeFilter === "all" || r.type.toLowerCase() === typeFilter;
-    return matchStatus && matchType;
+    const matchKind = kindFilter === "all" || resourceKind(r) === kindFilter;
+    return matchStatus && matchType && matchKind;
   });
+  const deleteButton = (r: Resource) =>
+    onDeletePermanently ? (
+      <button
+        onClick={() => onDeletePermanently(r)}
+        aria-label={`Delete ${r.title} permanently`}
+        className="flex items-center gap-1 px-2.5 py-1 bg-red-50 dark:bg-destructive/10 text-red-700 dark:text-destructive border border-red-200 dark:border-destructive/30 rounded text-xs font-lato hover:bg-red-100 dark:hover:bg-destructive/20 transition-colors"
+      >
+        <Trash2 size={12} /> Delete Permanently
+      </button>
+    ) : null;
 
   const types = [
     "all",
@@ -182,7 +209,30 @@ export function ResourcesTable({
       key: "actions",
       label: "Actions",
       className: "text-right",
-      render: (r) => (
+      render: (r) => archive ? (
+        <div className="flex items-center justify-end gap-1.5">
+          <UniversalButton
+            href={`/dashboard/library/${r.id}`}
+            variant="outline"
+            size="sm"
+            aria-label={`View ${r.title}`}
+            icon={<Eye size={12} />}
+            className="!px-2.5 !py-1 bg-w-100 text-w-950 border-w-300 hover:bg-w-200 dark:hover:bg-white/10"
+          >
+            View
+          </UniversalButton>
+          {onRestore && (
+            <button
+              onClick={() => onRestore(r)}
+              aria-label={`Restore ${r.title}`}
+              className="flex items-center gap-1 px-2.5 py-1 bg-green-50 dark:bg-success/10 text-green-700 dark:text-success border border-green-200 dark:border-success/30 rounded text-xs font-lato hover:bg-green-100 dark:hover:bg-success/20 transition-colors"
+            >
+              <RotateCcw size={12} /> Restore
+            </button>
+          )}
+          {deleteButton(r)}
+        </div>
+      ) : (
         <div className="flex items-center justify-end gap-1.5">
           {r.status === "draft" && canApprove && onReview && (
             <button
@@ -244,6 +294,7 @@ export function ResourcesTable({
               <Archive size={12} /> Archive
             </button>
           )}
+          {deleteButton(r)}
         </div>
       ),
     },
@@ -266,7 +317,7 @@ export function ResourcesTable({
       }
       filters={
         <>
-          <select
+          {!archive && <select
             value={statusFilter}
             onChange={(e) =>
               onStatusFilterChange(e.target.value as Resource["status"] | "all")
@@ -274,11 +325,22 @@ export function ResourcesTable({
             className="px-3 py-2 font-lato text-sm border border-w-400 bg-white dark:bg-card! rounded focus:border-w-600 dark:focus:border-primary focus:outline-none"
           >
             <option value="all">All Statuses</option>
-            {(Object.keys(statusConfig) as Resource["status"][]).map((s) => (
+            {(Object.keys(statusConfig) as Resource["status"][]).filter((s) => s !== "archived").map((s) => (
               <option key={s} value={s}>
                 {statusConfig[s].label}
               </option>
             ))}
+          </select>}
+          <select
+            value={kindFilter}
+            onChange={(e) => onKindFilterChange(e.target.value as ResourceKind | "all")}
+            aria-label="Media type"
+            className="px-3 py-2 font-lato text-sm border border-w-400 bg-white dark:bg-card! rounded focus:border-w-600 dark:focus:border-primary focus:outline-none"
+          >
+            <option value="all">All Media</option>
+            <option value="document">Documents</option>
+            <option value="audio">Audio</option>
+            <option value="video">Video</option>
           </select>
           <select
             value={typeFilter}
@@ -295,7 +357,7 @@ export function ResourcesTable({
           </select>
         </>
       }
-      emptyMessage="No resources match your filters."
+      emptyMessage={archive ? "The Archive is empty." : "No resources match your filters."}
     />
   );
 }

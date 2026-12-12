@@ -100,16 +100,21 @@ export async function refetchResources(): Promise<void> {
 }
 
 /** `isbn` (internal record key) and `status` are never sent by the client — every new resource is saved as a DRAFT with a server-made key; KLP codes are assigned on approval. `chapterCount` is likewise server-derived (counted from real Chapter rows), never client-supplied. */
-export async function addResource(resource: Omit<Resource, 'id' | 'isbn' | 'avgRating' | 'reviewCount' | 'chapterCount' | 'views' | 'status'>): Promise<Resource> {
+/**
+ * `submissionKey`: one random key per "Add Resource" form. Sending the same form again (e.g. after a
+ * weak network lost the first answer) returns the book already created — `replayed: true` — instead
+ * of making a duplicate.
+ */
+export async function addResource(resource: Omit<Resource, 'id' | 'isbn' | 'avgRating' | 'reviewCount' | 'chapterCount' | 'views' | 'status'>, submissionKey?: string): Promise<Resource & { replayed?: boolean }> {
   const res = await fetch('/api/resources', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...(submissionKey && { 'Idempotency-Key': submissionKey }) },
     body: JSON.stringify(resource),
   })
   const json = await res.json()
   if (!res.ok || json.code !== 'success') throw new Error(json.message ?? 'Failed to create resource')
   await refetchResources()
-  return json.data
+  return { ...json.data, replayed: !!json.replayed }
 }
 
 export async function updateResource(id: string, updates: Partial<Omit<Resource, 'id'>>): Promise<Resource> {
@@ -133,8 +138,23 @@ export async function reviewResource(id: string, body: { action: 'approve'; klpC
   return { resource: json.data, message: json.message }
 }
 
+/** Archive = the book's Trash: hidden from readers, nothing erased, restorable. */
 export async function archiveResource(id: string): Promise<Resource> {
   return updateResource(id, { status: 'archived' })
+}
+
+/** Takes a book out of the Archive: back to Available (or Out of Stock when no copy is left). */
+export async function restoreResource(r: Pick<Resource, 'id' | 'availableQty'>): Promise<Resource> {
+  return updateResource(r.id, { status: r.availableQty > 0 ? 'available' : 'out_of_stock' })
+}
+
+/** Deletes the book for good (admin only; cannot be undone — refused while it has paid sales or an open borrow). */
+export async function deleteResourcePermanently(id: string): Promise<string> {
+  const res = await fetch(`/api/resources/${id}`, { method: 'DELETE' })
+  const json = await res.json().catch(() => ({}))
+  if (!res.ok || json.code !== 'success') throw new Error(json.message ?? 'Could not delete this resource')
+  await refetchResources()
+  return json.message
 }
 
 /**

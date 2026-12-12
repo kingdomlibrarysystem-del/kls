@@ -97,3 +97,13 @@ export const bindingTypeLabels: Record<BindingType, string> = {
 export function isResourceReadable(r: Pick<Resource, 'documentUrl' | 'chapterCount'>): boolean {
   return !!r.documentUrl || r.chapterCount > 0
 }
+
+/** What kind of media a library item is, for the "Documents / Audio / Video" filters in every library. */
+export type ResourceKind = 'document' | 'audio' | 'video'
+
+/** Video or audio when it has one (a recording), else document when it can be read (a file or chapters); null when it has neither yet. */
+export function resourceKind(r: Pick<Resource, 'documentUrl' | 'chapterCount' | 'audioUrl' | 'videoUrl'>): ResourceKind | null {
+  if (r.videoUrl) return 'video'
+  if (r.audioUrl) return 'audio'
+  return isResourceReadable(r) ? 'document' : null
+}

@@ -2,11 +2,12 @@
 
 import { useState } from 'react'
 import { useSearchParams } from 'next/navigation'
-import { Search, BookOpen, X, AlertTriangle } from 'lucide-react'
+import { Search, BookOpen, X, AlertTriangle, FileText, Headphones, PlayCircle, LibraryBig } from 'lucide-react'
 import { UniversalButton } from '@/components/ui/universal-button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { EmptyState } from '@/components/ui/empty-state'
 import { useResources } from '@/app/dashboard/library/_components/use-resources'
+import { resourceKind, type ResourceKind } from '@/app/dashboard/library/_components/resources-data'
 import { useMediaTypes } from '@/lib/client/use-media-types'
 import { getCategoryById } from '@/lib/kcs-taxonomy'
 import { BookCard } from './book-card'
@@ -27,6 +28,8 @@ export function LibraryBrowser() {
   const [search, setSearch] = useState(initialQuery)
   const [category, setCategory] = useState('All')
   const [format, setFormat] = useState('All')
+  // Documents / Audio / Video — what the item is to read, listen to or watch.
+  const [kind, setKind] = useState<ResourceKind | 'all'>('all')
   const [showFilters, setShowFilters] = useState(!!initialQuery)
 
   // Real category display names resolved from the canonical taxonomy, not a raw free-text field.
@@ -39,7 +42,8 @@ export function LibraryBrowser() {
       b.status !== 'archived' &&
       (b.title.toLowerCase().includes(q) || b.author.toLowerCase().includes(q)) &&
       (category === 'All' || categoryName === category) &&
-      (format === 'All' || b.mediaType === format)
+      (format === 'All' || b.mediaType === format) &&
+      (kind === 'all' || resourceKind(b) === kind)
     )
   })
 
@@ -69,6 +73,25 @@ export function LibraryBrowser() {
             aria-label="Search by title or author"
             className="w-full pl-9 pr-4 py-3 font-lato text-sm border border-w-500 bg-form-bg rounded focus:border-w-600 focus:outline-none"
           />
+        </div>
+        {/* Documents / Audio / Video, always visible. */}
+        <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Filter by media">
+          {([
+            ['all', 'All', LibraryBig],
+            ['document', 'Documents', FileText],
+            ['audio', 'Audio', Headphones],
+            ['video', 'Video', PlayCircle],
+          ] as const).map(([key, label, Icon]) => (
+            <button
+              key={key}
+              type="button"
+              onClick={() => setKind(key)}
+              aria-pressed={kind === key}
+              className={`inline-flex h-9 items-center gap-1.5 rounded-full border px-4 font-lato text-sm font-semibold transition ${kind === key ? 'border-[#12304a] bg-[#12304a] text-[#f6efe0] dark:border-primary dark:bg-primary dark:text-[#0b2136]' : 'border-w-400 bg-form-bg text-w-700 hover:border-w-600 hover:text-w-950'}`}
+            >
+              <Icon size={15} /> {label}
+            </button>
+          ))}
         </div>
         {showFilters && (
           <div className="flex flex-col sm:flex-row gap-3 mt-3">
@@ -116,7 +139,7 @@ export function LibraryBrowser() {
         <div className="text-center py-16">
           <BookOpen size={40} className="mx-auto text-w-400 mb-4" />
           <p className="font-lato text-w-700 mb-4">No resources match your search.</p>
-          <UniversalButton variant="secondary" onClick={() => { setSearch(''); setCategory('All'); setFormat('All') }}>
+          <UniversalButton variant="secondary" onClick={() => { setSearch(''); setCategory('All'); setFormat('All'); setKind('all') }}>
             Clear Filters
           </UniversalButton>
         </div>

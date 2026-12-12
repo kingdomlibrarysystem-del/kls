@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import prisma from '@/prisma/client'
 import { withErrorHandling, ApiError } from '@/lib/api-error-handler'
-import { requireStaff } from '@/lib/auth/require-role'
+import { requireAdmin, requireStaff } from '@/lib/auth/require-role'
 import { serializeResource, getResourceDetail } from '@/lib/data/resources'
 import { isValidMediaTypeCode } from '@/lib/data/media-types'
 import { getServerSession } from 'next-auth'
@@ -11,6 +11,8 @@ import { roleNameToUserRole } from '@/lib/roles'
 import { assignKlpCodes, isValidCollection } from '@/lib/data/klp-register'
 import { isKlpFormat, normalizeIsbn } from '@/lib/klp-code'
 import { reindexSoon } from '@/lib/search/indexer'
+import { deleteResourcePermanently, ResourceDeletionError } from '@/lib/data/resource-deletion'
+import { isObjectId } from '@/lib/server/object-id'
 
 interface RouteParams {
   params: Promise<{ id: string }>
@@ -156,17 +158,26 @@ export const PATCH = withErrorHandling('/api/resources/[id]', 'PATCH', async (re
   return NextResponse.json({ data: serializeResource(resource, chapterCount), message: 'Resource updated successfully', code: 'success', status: 200 })
 })
 
+/**
+ * DELETE /api/resources/[id] — admin only. PERMANENT deletion (cannot be
+ * undone; lib/data/resource-deletion.ts). Archive (PATCH status "archived")
+ * is the restorable Trash; this is the step after it, refused while the book
+ * has paid sales or an open borrow.
+ */
 export const DELETE = withErrorHandling('/api/resources/[id]', 'DELETE', async (_request: NextRequest, { params }: RouteParams) => {
-  const auth = await requireStaff()
+  const auth = await requireAdmin()
   if (auth.response) return auth.response
 
   const { id } = await params
+  if (!isObjectId(id)) throw new ApiError('Resource not found', 404)
 
-  const existing = await prisma.resource.findUnique({ where: { id } })
-  if (!existing) throw new ApiError('Resource not found', 404)
-
-  await prisma.resource.delete({ where: { id } })
-
-  reindexSoon('BOOK', id)
-  return NextResponse.json({ data: null, message: 'Resource deleted successfully', code: 'success', status: 200 })
+  try {
+    const { title } = await deleteResourcePermanently(id)
+    // Site search: the book's rows go too.
+    reindexSoon('BOOK', id)
+    return NextResponse.json({ data: null, message: `"${title}" was deleted permanently.`, code: 'success', status: 200 })
+  } catch (e) {
+    if (e instanceof ResourceDeletionError) throw new ApiError(e.message, e.status)
+    throw e
+  }
 })

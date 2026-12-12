@@ -8782,3 +8782,44 @@ blue heart like button (signed out → sign-in link with `?redirect=` back here)
 optimistic update, post, remove → shared store), also used by `WisdomReactionsBar`. New key
 `daily_wisdom.see_all` (en/fr/rw).
 **Verified:** tsc + eslint clean; screenshot of the hero front (signed out): ♡ 0 · 💬 0 All comments · sign-in link.
+
+## 2026-12-12 - Library: media filter everywhere; book Archive = Trash with Restore + Delete Permanently; no duplicate books
+
+**Media filter (Documents / Audio / Video)** — new `resourceKind()` in
+`app/dashboard/library/_components/resources-data.ts` (video > audio > document when readable — file or chapters).
+- Admin Book Inventory (`resources-table.tsx`): "All Media / Documents / Audio / Video" select.
+- Public library (`app/(public)/library/_components/library-browser.tsx`): chips All · Documents · Audio · Video.
+- Home "Trending" (`components/home/trending-books.tsx`; `TrendingBook.kind` computed in lib/data/home.ts):
+  chips, a kind shown only when the section has such a book. New `media_filter.*` keys (en/fr/rw).
+- Member library already had All · Read · Listen · Watch (unchanged).
+
+**Book Trash** (like the users' Trash): Archive is the book's Trash (hidden from readers, nothing erased).
+- `library-view.tsx`: tabs Books (n) | Archive (n); the Books list no longer contains archived items (status filter
+  has no "Archived"); Archive tab rows: View · Restore · Delete Permanently. Restore → `restoreResource` (PATCH
+  status available, or out_of_stock when availableQty is 0).
+- Delete Permanently (admin only, also on the Books list, like users): `DeleteResourceModal` confirmation →
+  `DELETE /api/resources/[id]` now `requireAdmin` + new `lib/data/resource-deletion.ts`
+  (`deleteResourcePermanently`): refused (409) while the book has PAID orders or a PENDING/ACTIVE/OVERDUE borrow;
+  otherwise one transaction deletes reviews, cart items, reservations, borrows, unpaid orders, highlights, notes,
+  favourites, unlinks donations/publications, deletes the resource (views/chapters/reading progress cascade); search
+  rows removed via reindexSoon. A deleted book cannot be restored (PATCH → 404). `isAdmin` passed from page.tsx.
+
+**No duplicate books on weak networks** — new `Resource.submissionKey` (+ index `[createdById, submissionKey]`).
+The Add Resource form gets a random key per opening (`crypto.randomUUID()` in `openCreate`), sent as
+`Idempotency-Key` by `addResource`. `POST /api/resources`: a resend with the same key — any time later — returns the
+book already created (`200`, `replayed: true`) instead of a new one; without a key the same person + title + author
++ media type within 2 minutes is treated the same way (it used to answer 409, leaving the form open). On a replay
+the form syncs chapters (`syncResourceChapters`) instead of adding them again. The save button lock is unchanged.
+**Verified:** tsc clean; eslint clean on changed files (3 old unused-variable warnings in library-view.tsx);
+tests on the test DB: new `resource-permanent-delete.test.ts` (4) + updated `resource-double-submit.test.ts` (3) +
+`library-approval.test.ts` pass; screenshots of the public library and home filters.
+**To do on production:** `npx prisma db push` (adds the submissionKey index; the app works without it).
+
+## 2026-12-13 - No "Sign in to…" wording on actions that need an account
+
+Signed-out visitors now see the same action buttons as members; the buttons open the sign-in page (with `?redirect=` back) instead of being labelled "Sign in to…":
+- `app/(public)/library/[id]/_components/publication-detail-view.tsx`: "Read Online"/"Preview"; "Borrow — Free/price" and "Reserve — Free/price" (cart icon) instead of "Sign In to Borrow/Reserve".
+- `app/(public)/library/_components/book-card.tsx`: "Read Online"/"Preview".
+- `app/(public)/courses/[id]/_components/course-preview-view.tsx`: "Enroll Now".
+- `components/media/resource-media-player.tsx`: the "Sign in to listen/watch" box is now a single Listen / Watch button.
+**Verified:** tsc + eslint clean on the changed files (2 old unused Chevron imports remain in course-preview-view.tsx).
