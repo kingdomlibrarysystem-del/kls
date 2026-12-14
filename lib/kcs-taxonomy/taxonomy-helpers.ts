@@ -1,4 +1,5 @@
 import type { Category } from './types'
+import { inReadingOrder } from './canonical-order'
 
 /**
  * The full canonical taxonomy — now a real, fetch()-backed module-level
@@ -66,12 +67,24 @@ export function getCategoryById(id: string): Category | undefined {
   return categories.find((c) => c.id === id)
 }
 
+/** The 8 pillars, Foundation → Revelation */
 export function getRootCategories(): Category[] {
-  return categories.filter((c) => c.parentId === null)
+  return inReadingOrder(categories.filter((c) => c.parentId === null))
 }
 
+/** A category's children in reading order (Genesis before Exodus, …) */
 export function getChildCategories(parentId: string): Category[] {
-  return categories.filter((c) => c.parentId === parentId)
+  return inReadingOrder(categories.filter((c) => c.parentId === parentId))
+}
+
+/** Every category below this one, at any depth */
+export function getDescendantIds(categoryId: string): Set<string> {
+  const ids = new Set<string>()
+  const walk = (id: string) => {
+    for (const c of categories) if (c.parentId === id && !ids.has(c.id)) { ids.add(c.id); walk(c.id) }
+  }
+  walk(categoryId)
+  return ids
 }
 
 /**
@@ -99,12 +112,10 @@ export function resourceCountFor(categoryId: string, resources: { categoryId: st
  * five separate re-implementations of the same join.
  */
 export function resourcesForCategory<T extends { categoryId: string }>(categoryId: string, resources: T[]): T[] {
-  const isRoot = categories.some((c) => c.id === categoryId && c.parentId === null)
-  if (!isRoot) {
-    return resources.filter((r) => r.categoryId === categoryId)
-  }
-  const childIds = new Set(getChildCategories(categoryId).map((c) => c.id))
-  return resources.filter((r) => r.categoryId === categoryId || childIds.has(r.categoryId))
+  // The category itself and everything below it, however deep
+  const ids = getDescendantIds(categoryId)
+  ids.add(categoryId)
+  return resources.filter((r) => ids.has(r.categoryId))
 }
 
 /** Display name for a category id, in English — used wherever a raw id must resolve to a human-readable label. */

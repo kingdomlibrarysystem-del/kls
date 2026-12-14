@@ -1,16 +1,18 @@
 'use client'
 
-import { useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
-import { Search, BookOpen, X, AlertTriangle, FileText, Headphones, PlayCircle, LibraryBig } from 'lucide-react'
+import { Search, BookOpen, X, AlertTriangle, FileText, Headphones, PlayCircle, LibraryBig, ChevronRight, Layers } from 'lucide-react'
 import { UniversalButton } from '@/components/ui/universal-button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { EmptyState } from '@/components/ui/empty-state'
 import { useResources } from '@/app/dashboard/library/_components/use-resources'
 import { resourceKind, type ResourceKind } from '@/app/dashboard/library/_components/resources-data'
 import { useMediaTypes } from '@/lib/client/use-media-types'
-import { getCategoryById } from '@/lib/kcs-taxonomy'
+import { getCategoryById, getDescendantIds } from '@/lib/kcs-taxonomy'
+import { useCategories } from '@/lib/kcs-taxonomy/use-categories'
 import { BookCard } from './book-card'
+import { CategoryTree } from './category-tree'
 
 /**
  * Public book browse grid — search + category + media-type filter over the
@@ -26,26 +28,62 @@ export function LibraryBrowser() {
   const searchParams = useSearchParams()
   const initialQuery = searchParams.get('q') ?? ''
   const [search, setSearch] = useState(initialQuery)
-  const [category, setCategory] = useState('All')
+  const { data: taxonomy } = useCategories()
+  // The category being browsed (and everything below it); ?category= takes a slug or an id
+  const initialCategory = searchParams.get('category')
+  const [categoryId, setCategoryId] = useState<string | null>(initialCategory)
+  const selectedCategory = useMemo(
+    () => (categoryId ? taxonomy.find((c) => c.id === categoryId || c.slug === categoryId) ?? null : null),
+    [categoryId, taxonomy],
+  )
   const [format, setFormat] = useState('All')
   // Documents / Audio / Video — what the item is to read, listen to or watch.
   const [kind, setKind] = useState<ResourceKind | 'all'>('all')
   const [showFilters, setShowFilters] = useState(!!initialQuery)
 
-  // Real category display names resolved from the canonical taxonomy, not a raw free-text field.
-  const categories = ['All', ...Array.from(new Set(books.map((b) => getCategoryById(b.categoryId)?.name.en).filter((n): n is string => !!n)))]
+  // Everything matching the search and media filters; the category tree counts within these
+  const pool = useMemo(
+    () =>
+      books.filter((b) => {
+        const q = search.toLowerCase()
+        return (
+          b.status !== 'archived' &&
+          (b.title.toLowerCase().includes(q) || b.author.toLowerCase().includes(q)) &&
+          (format === 'All' || b.mediaType === format) &&
+          (kind === 'all' || resourceKind(b) === kind)
+        )
+      }),
+    [books, search, format, kind],
+  )
 
-  const filtered = books.filter((b) => {
-    const q = search.toLowerCase()
-    const categoryName = getCategoryById(b.categoryId)?.name.en
-    return (
-      b.status !== 'archived' &&
-      (b.title.toLowerCase().includes(q) || b.author.toLowerCase().includes(q)) &&
-      (category === 'All' || categoryName === category) &&
-      (format === 'All' || b.mediaType === format) &&
-      (kind === 'all' || resourceKind(b) === kind)
-    )
-  })
+  const countFor = useCallback(
+    (id: string) => {
+      const ids = getDescendantIds(id)
+      ids.add(id)
+      return pool.filter((b) => ids.has(b.categoryId)).length
+    },
+    // taxonomy: recount once the categories arrive
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [pool, taxonomy],
+  )
+
+  const filtered = useMemo(() => {
+    if (!selectedCategory) return pool
+    const ids = getDescendantIds(selectedCategory.id)
+    ids.add(selectedCategory.id)
+    return pool.filter((b) => ids.has(b.categoryId))
+  }, [pool, selectedCategory])
+
+  // All › Foundation › Genesis
+  const trail = useMemo(() => {
+    const path = []
+    let cur = selectedCategory ?? undefined
+    while (cur) {
+      path.unshift(cur)
+      cur = cur.parentId ? getCategoryById(cur.parentId) : undefined
+    }
+    return path
+  }, [selectedCategory])
 
   if (loading) {
     return (
@@ -97,22 +135,6 @@ export function LibraryBrowser() {
           <div className="flex flex-col sm:flex-row gap-3 mt-3">
             <div className="relative flex-1">
               <select
-                value={category}
-                onChange={(e) => setCategory(e.target.value)}
-                aria-label="Filter by category"
-                className="w-full px-4 py-2.5 font-lato text-sm border border-w-500 bg-form-bg rounded focus:border-w-600 focus:outline-none appearance-none pr-8"
-              >
-                <option value="All">Category</option>
-                {categories.filter((c) => c !== 'All').map((c) => <option key={c} value={c}>{c}</option>)}
-              </select>
-              {category !== 'All' && (
-                <button onClick={() => setCategory('All')} aria-label="Clear category filter" className="absolute right-2 top-1/2 -translate-y-1/2 text-w-600 hover:text-w-950 transition-colors">
-                  <X size={14} />
-                </button>
-              )}
-            </div>
-            <div className="relative flex-1">
-              <select
                 value={format}
                 onChange={(e) => setFormat(e.target.value)}
                 aria-label="Filter by media type"
@@ -131,19 +153,53 @@ export function LibraryBrowser() {
         )}
       </div>
 
+      <div className="grid gap-8 lg:grid-cols-[260px_minmax(0,1fr)]">
+        {/* Category tree: beside the books on large screens, folded away on phones */}
+        <aside className="lg:sticky lg:top-24 lg:self-start">
+          <details className="lg:hidden rounded-lg border border-w-300 bg-form-bg">
+            <summary className="flex cursor-pointer items-center gap-2 px-4 py-3 font-lato text-sm font-semibold text-w-950">
+              <Layers size={16} /> {selectedCategory ? selectedCategory.name.en : 'Browse by category'}
+            </summary>
+            <div className="max-h-[60vh] overflow-y-auto p-2">
+              <CategoryTree categories={taxonomy} countFor={countFor} total={pool.length} selected={selectedCategory?.id ?? null} onSelect={setCategoryId} />
+            </div>
+          </details>
+          <div className="hidden max-h-[calc(100vh-8rem)] overflow-y-auto lg:block">
+            <CategoryTree categories={taxonomy} countFor={countFor} total={pool.length} selected={selectedCategory?.id ?? null} onSelect={setCategoryId} />
+          </div>
+        </aside>
+
+        <section aria-label="Books" className="min-w-0">
+          <div className="mb-4 flex flex-wrap items-center gap-1 font-lato text-sm text-w-700">
+            <button type="button" onClick={() => setCategoryId(null)} className="hover:text-w-950 hover:underline">
+              All categories
+            </button>
+            {trail.map((c) => (
+              <span key={c.id} className="inline-flex items-center gap-1">
+                <ChevronRight size={14} />
+                <button type="button" onClick={() => setCategoryId(c.id)} className="font-semibold text-w-950 hover:underline">
+                  {c.name.en}
+                </button>
+              </span>
+            ))}
+            <span className="ml-auto text-xs">{filtered.length} {filtered.length === 1 ? 'item' : 'items'}</span>
+          </div>
+          {selectedCategory?.description && <p className="mb-6 font-lato text-sm text-w-700">{selectedCategory.description}</p>}
       {filtered.length > 0 ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-8">
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-8">
           {filtered.map((book) => <BookCard key={book.id} book={book} />)}
         </div>
       ) : (
         <div className="text-center py-16">
           <BookOpen size={40} className="mx-auto text-w-400 mb-4" />
           <p className="font-lato text-w-700 mb-4">No resources match your search.</p>
-          <UniversalButton variant="secondary" onClick={() => { setSearch(''); setCategory('All'); setFormat('All'); setKind('all') }}>
+          <UniversalButton variant="secondary" onClick={() => { setSearch(''); setCategoryId(null); setFormat('All'); setKind('all') }}>
             Clear Filters
           </UniversalButton>
         </div>
       )}
+        </section>
+      </div>
     </>
   )
 }
