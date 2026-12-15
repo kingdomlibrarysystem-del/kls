@@ -109,42 +109,7 @@ export function HeroSection({ stats, books = [] }: HeroSectionProps) {
         </div>
       </section>
 
-      {/* Library · E-Learning · Publishing */}
-      <section className="bg-background px-4 pb-16 pt-20 lg:pt-24">
-        <div className="mx-auto max-w-7xl">
-          <p className="mb-6 text-center font-lato text-xs font-bold uppercase tracking-[0.25em] text-muted-foreground">
-            {t('hero.paths_title')}
-          </p>
-          <div className="grid gap-5 md:grid-cols-3">
-            {paths.map((p) => (
-              <Link
-                key={p.href}
-                href={p.href}
-                className="group flex flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-xs transition-all duration-300 hover:-translate-y-1 hover:border-primary/40 hover:shadow-xl"
-              >
-                <span className="relative block aspect-[16/10] overflow-hidden bg-muted">
-                  <Image
-                    src={p.image}
-                    alt={p.alt}
-                    fill
-                    sizes="(max-width: 768px) 100vw, 400px"
-                    className="object-cover transition-transform duration-700 group-hover:scale-105 motion-reduce:transition-none"
-                  />
-                  <span aria-hidden className="absolute inset-0 bg-gradient-to-t from-[#12304a]/70 via-transparent to-transparent" />
-                  <span className="absolute bottom-3 left-4 flex size-11 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-lg [&_svg]:size-5">{p.icon}</span>
-                </span>
-                <span className="flex flex-1 flex-col p-6">
-                  <span className="font-cinzel text-lg font-bold text-foreground">{p.title}</span>
-                  <span className="mt-2 flex-1 font-lato text-sm leading-relaxed text-muted-foreground">{p.body}</span>
-                  <span className="mt-5 inline-flex items-center gap-1.5 font-lato text-sm font-semibold text-[#12304a] dark:text-primary">
-                    {p.cta} <ArrowRight className="size-4 transition-transform group-hover:translate-x-1" />
-                  </span>
-                </span>
-              </Link>
-            ))}
-          </div>
-        </div>
-      </section>
+
     </>
   )
 }

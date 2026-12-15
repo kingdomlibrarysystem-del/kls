@@ -8823,3 +8823,9 @@ Signed-out visitors now see the same action buttons as members; the buttons open
 - `app/(public)/courses/[id]/_components/course-preview-view.tsx`: "Enroll Now".
 - `components/media/resource-media-player.tsx`: the "Sign in to listen/watch" box is now a single Listen / Watch button.
 **Verified:** tsc + eslint clean on the changed files (2 old unused Chevron imports remain in course-preview-view.tsx).
+
+
+## 2026-12-15 - Home "Trending" section browses like the library (category tree + media chips)
+
+`components/home/trending-books.tsx`: same browsing as /library (merged from feature/library-category-browse) — Documents / Audio / Video chips and the "Browse by category" tree (`CategoryTree`, counts per pillar/book) with a breadcrumb. The server trending list (getTrendingBooks) shows first; when the shared library list (`useResources`, as on /library) has loaded, the tree appears and the grid shows the chosen category most viewed first (up to 8, 4 per row beside the tree) with "See all N in the library" → `/library?category=<slug>`. Phones: the tree folds into a "Browse by category" box. Note: the home page now also loads the library list in the browser (as /library does).
+**Verified:** tsc clean; kcs-canonical-order tests 4/4; home + /library render on the KLS dev server (screenshot: tree, 61 items, "See all 61 in the library").
