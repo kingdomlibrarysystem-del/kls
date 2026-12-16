@@ -1,7 +1,8 @@
 import { Analytics } from '@vercel/analytics/next'
 import type { Metadata, Viewport } from 'next'
 import { cookies } from 'next/headers'
-import { Cinzel, Cormorant_Garamond, Lato } from 'next/font/google'
+import { Cinzel, Lato } from 'next/font/google'
+import localFont from 'next/font/local'
 import { ThemeProvider } from '@/components/theme-provider'
 import { SessionProvider } from '@/components/session-provider'
 import { AuthProvider } from '@/contexts/auth-context'
@@ -16,10 +17,13 @@ const cinzel = Cinzel({
   display: 'swap',
 })
 
-const cormorant = Cormorant_Garamond({
-  subsets: ['latin'],
-  weight: ['300', '400'],
-  style: ['normal', 'italic'],
+// Cormorant Garamond is kept in the project (app/fonts, the Google Fonts latin files) instead of being
+// downloaded from Google at build time: that download failed on Vercel and broke a deploy.
+const cormorant = localFont({
+  src: [
+    { path: './fonts/cormorant-garamond-latin.woff2', weight: '300 400', style: 'normal' },
+    { path: './fonts/cormorant-garamond-latin-italic.woff2', weight: '300 400', style: 'italic' },
+  ],
   variable: '--font-cormorant',
   display: 'swap',
   preload: false,

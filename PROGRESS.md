@@ -8829,3 +8829,8 @@ Signed-out visitors now see the same action buttons as members; the buttons open
 
 `components/home/trending-books.tsx`: same browsing as /library (merged from feature/library-category-browse) — Documents / Audio / Video chips and the "Browse by category" tree (`CategoryTree`, counts per pillar/book) with a breadcrumb. The server trending list (getTrendingBooks) shows first; when the shared library list (`useResources`, as on /library) has loaded, the tree appears and the grid shows the chosen category most viewed first (up to 8, 4 per row beside the tree) with "See all N in the library" → `/library?category=<slug>`. Phones: the tree folds into a "Browse by category" box. Note: the home page now also loads the library list in the browser (as /library does).
 **Verified:** tsc clean; kcs-canonical-order tests 4/4; home + /library render on the KLS dev server (screenshot: tree, 61 items, "See all 61 in the library").
+
+## 2026-12-16 - Build fix: Cormorant Garamond served from the project (no Google download at build time)
+
+Vercel build failed with "module-not-found" on the Cormorant Garamond @font-face files: its build machine could not download them from Google Fonts (the code was fine — a local `next build` passed). `app/layout.tsx` now loads it with `next/font/local` from `app/fonts/cormorant-garamond-latin.woff2` and `-latin-italic.woff2` (the Google Fonts latin variable files, weights 300–400), same CSS variable `--font-cormorant`. Cinzel and Lato still come from next/font/google.
+**Verified:** `next build` passes.
