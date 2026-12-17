@@ -38,6 +38,7 @@ export const resourceSchema = z.object({
   /** Real Cloudinary secure_url (or a typed-in remote URL) — see CloudinaryUploadField. */
   coverImage: z.string().min(1, 'A cover image is required'),
   documentUrl: z.string().optional(),
+  allowDownload: z.boolean(),
   documentName: z.string().optional(),
   audioUrl: z.string().optional(),
   audioName: z.string().optional(),
@@ -85,6 +86,7 @@ export const defaultResourceFormValues: ResourceFormData = {
   tags: [],
   coverImage: '',
   documentUrl: '',
+  allowDownload: false,
   documentName: '',
   audioUrl: '',
   audioName: '',

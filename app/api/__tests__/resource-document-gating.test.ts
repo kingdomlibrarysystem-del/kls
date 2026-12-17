@@ -125,7 +125,7 @@ describe('GET /api/resources/[id]/download', () => {
     expect(res.status).toBe(403)
   })
 
-  it('allows download once a PAID SALE order exists', async () => {
+  it('a buyer can download only when the admin allowed downloads for the book', async () => {
     const order = await prisma.order.create({
       data: {
         userId: testUserId, buyerName: 'Vitest', buyerEmail: TEST_EMAIL, buyerPhone: '0780000000',
@@ -134,6 +134,11 @@ describe('GET /api/resources/[id]/download', () => {
       },
     })
     testOrderId = order.id
+    // Switched off (the default): refused even after buying.
+    const refused = await getDocument(getRequest(`http://localhost/api/resources/${testResourceId}/download`), { params: Promise.resolve({ id: testResourceId }) })
+    expect(refused.status).toBe(403)
+    // Switched on by the admin: the buyer gets the file.
+    await prisma.resource.update({ where: { id: testResourceId }, data: { allowDownload: true } })
     const res = await getDocument(getRequest(`http://localhost/api/resources/${testResourceId}/download`), { params: Promise.resolve({ id: testResourceId }) })
     expect(res.status).toBe(200)
     expect(res.headers.get('Content-Type')).toBe('application/pdf')

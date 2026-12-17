@@ -52,6 +52,7 @@ function valuesFrom(editing: Resource, chapters: ResourceFormData["chapters"]): 
     tags: editing.tags,
     coverImage: editing.coverImages[0] ?? "",
     documentUrl: editing.documentUrl ?? "",
+    allowDownload: !!editing.allowDownload,
     documentName: "",
     audioUrl: editing.audioUrl ?? "",
     audioName: "",

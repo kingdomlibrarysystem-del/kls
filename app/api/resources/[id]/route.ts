@@ -67,6 +67,7 @@ const updateResourceSchema = z.object({
   description: z.string().optional(),
   tags: z.array(z.string()).optional(),
   documentUrl: z.string().nullable().optional(),
+  allowDownload: z.boolean().optional(),
   audioUrl: z.string().nullable().optional(),
   videoUrl: z.string().nullable().optional(),
 })
@@ -141,6 +142,7 @@ export const PATCH = withErrorHandling('/api/resources/[id]', 'PATCH', async (re
   if (body.description !== undefined) data.description = body.description
   if (body.tags !== undefined) data.tags = body.tags
   if (body.documentUrl !== undefined) data.documentUrl = body.documentUrl
+  if (body.allowDownload !== undefined) data.allowDownload = body.allowDownload
   if (body.audioUrl !== undefined) data.audioUrl = body.audioUrl
   if (body.videoUrl !== undefined) data.videoUrl = body.videoUrl
 

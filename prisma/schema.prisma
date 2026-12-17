@@ -393,6 +393,11 @@ model Resource {
   description             String
   tags                    String[]
   documentUrl             String?
+  /// Admin choice: may readers download this item (book file, audio or video)? Off / unset =
+  /// no Download button and the download route refuses readers (staff always can). On =
+  /// readers who have the full item can download it: any signed-in member when it is free,
+  /// buyers (PAID SALE) when it is paid — lib/data/resource-download.ts.
+  allowDownload           Boolean?
   audioUrl                String?
   videoUrl                String?
   /// How many of this resource's Chapter rows (ordered by Chapter.order)

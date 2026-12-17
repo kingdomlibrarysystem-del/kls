@@ -5,6 +5,7 @@ import { roleNameToUserRole } from '@/lib/roles'
 import prisma from '@/prisma/client'
 import { withErrorHandling, ApiError } from '@/lib/api-error-handler'
 import { isEntitled } from '@/app/api/chapters/route'
+import { canDownloadResource } from '@/lib/data/resource-download'
 
 interface RouteParams {
   params: Promise<{ id: string }>
@@ -24,7 +25,7 @@ export const GET = withErrorHandling('/api/resources/[id]/entitlement', 'GET', a
   const forcePreview = new URL(request.url).searchParams.get('preview') === '1'
   const resource = await prisma.resource.findUnique({
     where: { id },
-    select: { id: true, price: true, freePreviewChapterCount: true, status: true },
+    select: { id: true, price: true, freePreviewChapterCount: true, status: true, allowDownload: true },
   })
   if (!resource) throw new ApiError('Resource not found', 404)
 
@@ -36,15 +37,14 @@ export const GET = withErrorHandling('/api/resources/[id]/entitlement', 'GET', a
   const memberEntitled = !forcePreview && userId ? await isEntitled(userId, resource.id) : false
   const entitled = resource.price <= 0 || isStaff || memberEntitled
 
-  const paidSaleOrder = !forcePreview && userId
-    ? await prisma.order.findFirst({ where: { userId, resourceId: resource.id, status: 'PAID', type: 'SALE' } })
-    : null
+  // Downloads follow the admin's per-item switch (lib/data/resource-download.ts).
+  const canDownload = !forcePreview && (await canDownloadResource({ resource, userId, isStaff }))
 
   return NextResponse.json({
     data: {
       entitled,
       freePreviewPages: resource.freePreviewChapterCount,
-      canDownload: isStaff || !!paidSaleOrder,
+      canDownload,
     },
     message: 'Entitlement resolved',
     code: 'success',

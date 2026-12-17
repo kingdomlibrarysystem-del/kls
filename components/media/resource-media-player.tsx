@@ -9,7 +9,7 @@ import { playableKind, youtubeId } from '@/lib/media-embed'
 import { useAuth } from '@/contexts/auth-context'
 
 interface ResourceMediaPlayerProps {
-  resource: { id: string; title: string; price: number; audioUrl?: string | null; videoUrl?: string | null }
+  resource: { id: string; title: string; price: number; audioUrl?: string | null; videoUrl?: string | null; allowDownload?: boolean | null }
   isAuthenticated: boolean
   /** Where a signed-out visitor goes to sign in (should come back to this page). */
   signInHref: string
@@ -32,18 +32,22 @@ export function ResourceMediaPlayer({ resource, isAuthenticated, signInHref }: R
   const { isLoading: authLoading } = useAuth()
   const needsCheck = isAuthenticated && resource.price > 0
   const [access, setAccess] = useState<Access>(needsCheck ? 'checking' : 'open')
+  // Paid items: the server says whether this reader may download (admin switch + purchase).
+  const [paidCanDownload, setPaidCanDownload] = useState(false)
 
   useEffect(() => {
     if (!needsCheck) return
     let alive = true
     fetch(`/api/resources/${resource.id}/entitlement`)
       .then((r) => (r.ok ? r.json() : null))
-      .then((j) => { if (alive) setAccess(j?.data?.entitled ? 'open' : 'locked') })
+      .then((j) => { if (alive) { setAccess(j?.data?.entitled ? 'open' : 'locked'); setPaidCanDownload(!!j?.data?.canDownload) } })
       .catch(() => { if (alive) setAccess('locked') })
     return () => { alive = false }
   }, [needsCheck, resource.id])
 
   if (!kind) return null
+  // Download button only when the admin allowed downloads for this item (lib/data/resource-download.ts).
+  const canDownload = resource.price > 0 ? paidCanDownload : !!resource.allowDownload && isAuthenticated
   const url = (kind === 'video' ? resource.videoUrl : resource.audioUrl) ?? ''
   const yt = youtubeId(url)
   const Icon = kind === 'video' ? Video : Headphones
@@ -70,9 +74,9 @@ export function ResourceMediaPlayer({ resource, isAuthenticated, signInHref }: R
       </div>
     )
   } else if (kind === 'video') {
-    body = <VideoPlayer url={url} title={resource.title} />
+    body = <VideoPlayer url={url} title={resource.title} canDownload={canDownload} />
   } else {
-    body = <AudioWithAnimation url={url} title={resource.title} />
+    body = <AudioWithAnimation url={url} title={resource.title} canDownload={canDownload} />
   }
 
   return (
@@ -279,7 +283,7 @@ function DownloadButton({ url }: { url: string }) {
  * that bounce only while it plays, a thin gold progress line, minutes
  * played / total, back / forward 15 s, speed, and our own Download button.
  */
-function AudioWithAnimation({ url, title }: { url: string; title: string }) {
+function AudioWithAnimation({ url, title, canDownload }: { url: string; title: string; canDownload: boolean }) {
   const audio = useRef<HTMLAudioElement>(null)
   const [playing, setPlaying] = useState(false)
   const [started, setStarted] = useState(false)
@@ -342,7 +346,7 @@ function AudioWithAnimation({ url, title }: { url: string; title: string }) {
         <button type="button" onClick={() => seekTo(current - 15)} aria-label="Back 15 seconds" className={roundBtn}><RotateCcw className="size-[18px]" /></button>
         <button type="button" onClick={() => seekTo(current + 15)} aria-label="Forward 15 seconds" className={roundBtn}><RotateCw className="size-[18px]" /></button>
         <button type="button" onClick={nextSpeed} aria-label={`Speed ${speed}×, change`} className="h-9 min-w-12 rounded-full border border-[#f6efe0]/25 px-3 text-xs font-bold transition hover:bg-white/10">{speed}×</button>
-        <DownloadButton url={url} />
+        {canDownload && <DownloadButton url={url} />}
       </div>
       {recovery.error && <MediaErrorNote error={recovery.error} kind="recording" onRetry={recovery.tryAgain} className="mt-3" />}
 
@@ -375,7 +379,7 @@ function AudioWithAnimation({ url, title }: { url: string; title: string }) {
  * progress line, play/pause, minutes, speed, our Download button and full
  * screen. While playing, the bar hides after a moment without the mouse.
  */
-function VideoPlayer({ url, title }: { url: string; title: string }) {
+function VideoPlayer({ url, title, canDownload }: { url: string; title: string; canDownload: boolean }) {
   const box = useRef<HTMLDivElement>(null)
   const video = useRef<HTMLVideoElement>(null)
   const hideTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -466,7 +470,7 @@ function VideoPlayer({ url, title }: { url: string; title: string }) {
             {clock(current)} <span className="text-[#f6efe0]/60">/ {clock(duration)}</span>
           </span>
           <button type="button" onClick={nextSpeed} aria-label={`Speed ${speed}×, change`} className="h-8 min-w-11 rounded-full border border-[#f6efe0]/30 px-2.5 text-xs font-bold transition hover:bg-white/10">{speed}×</button>
-          <DownloadButton url={url} />
+          {canDownload && <DownloadButton url={url} />}
           <button type="button" onClick={fullscreen} aria-label="Full screen" className={roundBtn}><Maximize className="size-5" /></button>
         </div>
       </div>

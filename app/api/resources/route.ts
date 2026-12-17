@@ -111,6 +111,7 @@ const createResourceSchema = z.object({
   description: z.string().optional(),
   tags: z.array(z.string()).optional(),
   documentUrl: z.string().optional(),
+  allowDownload: z.boolean().optional(),
   audioUrl: z.string().optional(),
   videoUrl: z.string().optional(),
   /** KLP collection code ("01"–"99"); needed before approval, can be chosen later. */
@@ -199,6 +200,7 @@ export const POST = withErrorHandling('/api/resources', 'POST', async (request: 
       description: body.description ?? '',
       tags: body.tags ?? [],
       documentUrl: body.documentUrl ?? null,
+      allowDownload: body.allowDownload ?? false,
       audioUrl: body.audioUrl ?? null,
       videoUrl: body.videoUrl ?? null,
       klpCollection: body.klpCollection || null,

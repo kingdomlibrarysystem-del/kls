@@ -26,6 +26,7 @@ export function serializeResource(r: {
   description: string
   tags: string[]
   documentUrl: string | null
+  allowDownload?: boolean | null
   audioUrl: string | null
   videoUrl: string | null
   avgRating: number
@@ -65,6 +66,7 @@ export function serializeResource(r: {
     description: r.description,
     tags: r.tags,
     documentUrl: r.documentUrl ?? undefined,
+    allowDownload: !!r.allowDownload,
     audioUrl: r.audioUrl ?? undefined,
     videoUrl: r.videoUrl ?? undefined,
     avgRating: r.avgRating,

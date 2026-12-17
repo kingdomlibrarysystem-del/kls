@@ -183,6 +183,32 @@ export function ResourceFormMediaFiles({ control, setValue, watch, capabilities,
           )}
         </div>
       )}
+
+      {(showDocument || showAudio || showVideo) && (
+        // Admin choice per item: show readers a Download button (and let the download route serve them), or not.
+        <Controller
+          control={control}
+          name="allowDownload"
+          render={({ field }) => (
+            <label htmlFor="allowDownload" className="flex cursor-pointer items-start gap-3 rounded border border-w-300 bg-w-50 px-4 py-3 dark:border-border dark:bg-white/5">
+              <input
+                id="allowDownload"
+                type="checkbox"
+                checked={!!field.value}
+                onChange={(e) => field.onChange(e.target.checked)}
+                className="mt-0.5 size-4 accent-[#12304a]"
+              />
+              <span>
+                <span className="block font-lato text-sm font-semibold text-w-950">Allow readers to download</span>
+                <span className="block font-lato text-xs text-w-600">
+                  Off: readers can only read, listen or watch online — no Download button. On: readers who have the full item
+                  can download it (any signed-in member when it is free; buyers when it is paid). Staff can always download.
+                </span>
+              </span>
+            </label>
+          )}
+        />
+      )}
     </>
   )
 }

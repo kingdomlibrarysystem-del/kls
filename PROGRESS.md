@@ -8834,3 +8834,13 @@ Signed-out visitors now see the same action buttons as members; the buttons open
 
 Vercel build failed with "module-not-found" on the Cormorant Garamond @font-face files: its build machine could not download them from Google Fonts (the code was fine — a local `next build` passed). `app/layout.tsx` now loads it with `next/font/local` from `app/fonts/cormorant-garamond-latin.woff2` and `-latin-italic.woff2` (the Google Fonts latin variable files, weights 300–400), same CSS variable `--font-cormorant`. Cinzel and Lato still come from next/font/google.
 **Verified:** `next build` passes.
+
+## 2026-12-16 - Admin decides per book whether readers may download it
+
+- New `Resource.allowDownload Boolean?` (unset/false = not downloadable; no migration needed).
+- One rule, new `lib/data/resource-download.ts`: `canDownloadResource` — staff always; readers only when `allowDownload` is on AND they are signed in AND have the full item (free → any signed-in member; paid → PAID SALE order; borrowing/rental never gives a copy). `downloadRefusal` gives the 401/403 message.
+- `GET /api/resources/[id]/download` and `GET /api/resources/[id]/entitlement` (`canDownload`, which shows/hides the PDF reader Download button) both use it.
+- Admin book form (`resource-form-media-files.tsx`): "Allow readers to download" checkbox under the file fields; saved by POST/PATCH `/api/resources` (`allowDownload`), serialized by `serializeResource`.
+- Audio/video player (`components/media/resource-media-player.tsx`): its Download button shows only when allowed (free: switch on + signed in; paid: the entitlement answer). Note: audio/video files are public Cloudinary links, so hiding the button stops casual downloads but cannot stop someone who copies the file address.
+- Behaviour change: buyers of a paid book no longer get Download unless the admin switches it on for that book.
+**Verified:** tsc clean; tests `lib/__tests__/resource-download.test.ts` (2) + updated `resource-document-gating.test.ts` (7) pass on the test DB; `next build` passes.
