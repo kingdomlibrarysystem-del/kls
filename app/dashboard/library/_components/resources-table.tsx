@@ -1,19 +1,18 @@
 import Image from "next/image";
-import Link from "next/link";
-import { Eye, Pencil, Archive, BookOpenCheck, Package, MessageCircle, ShieldCheck, RotateCcw, Trash2 } from "lucide-react";
+import { useState } from "react";
+import { Eye, Package, MessageCircle, MoreHorizontal } from "lucide-react";
 import { DataTable, type Column } from "@/components/ui/data-table";
-import { UniversalButton } from "@/components/ui/universal-button";
 import { getCategoryById } from "@/lib/kcs-taxonomy";
 import {
   statusConfig,
   bindingTypeLabels,
-  isResourceReadable,
   resourceKind,
   type Resource,
   type ResourceKind,
 } from "./resources-data";
 import { useMediaTypes } from "@/lib/client/use-media-types";
-import { mediaCapabilities, mediaTypeName } from "@/lib/media-types-shared";
+import { mediaTypeName } from "@/lib/media-types-shared";
+import { ResourceActionsModal } from "./resource-actions-modal";
 
 interface ResourcesTableProps {
   data: Resource[];
@@ -34,6 +33,8 @@ interface ResourcesTableProps {
   onRestore?: (resource: Resource) => void;
   /** Admin only — opens the permanent-delete confirmation. */
   onDeletePermanently?: (resource: Resource) => void;
+  /** Turn readers' downloads on / off for this book. */
+  onToggleDownload: (resource: Resource) => void;
 }
 
 /** DataTable of library resources with View/Edit/Archive row actions and status/type filters. */
@@ -52,6 +53,7 @@ export function ResourcesTable({
   mode = "books",
   onRestore,
   onDeletePermanently,
+  onToggleDownload,
 }: ResourcesTableProps) {
   const { mediaTypes } = useMediaTypes();
   const archive = mode === "archive";
@@ -62,16 +64,7 @@ export function ResourcesTable({
     const matchKind = kindFilter === "all" || resourceKind(r) === kindFilter;
     return matchStatus && matchType && matchKind;
   });
-  const deleteButton = (r: Resource) =>
-    onDeletePermanently ? (
-      <button
-        onClick={() => onDeletePermanently(r)}
-        aria-label={`Delete ${r.title} permanently`}
-        className="flex items-center gap-1 px-2.5 py-1 bg-red-50 dark:bg-destructive/10 text-red-700 dark:text-destructive border border-red-200 dark:border-destructive/30 rounded text-xs font-lato hover:bg-red-100 dark:hover:bg-destructive/20 transition-colors"
-      >
-        <Trash2 size={12} /> Delete Permanently
-      </button>
-    ) : null;
+  const [actionsFor, setActionsFor] = useState<Resource | null>(null);
 
   const types = [
     "all",
@@ -209,98 +202,35 @@ export function ResourcesTable({
       key: "actions",
       label: "Actions",
       className: "text-right",
-      render: (r) => archive ? (
-        <div className="flex items-center justify-end gap-1.5">
-          <UniversalButton
-            href={`/dashboard/library/${r.id}`}
-            variant="outline"
-            size="sm"
-            aria-label={`View ${r.title}`}
-            icon={<Eye size={12} />}
-            className="!px-2.5 !py-1 bg-w-100 text-w-950 border-w-300 hover:bg-w-200 dark:hover:bg-white/10"
-          >
-            View
-          </UniversalButton>
-          {onRestore && (
-            <button
-              onClick={() => onRestore(r)}
-              aria-label={`Restore ${r.title}`}
-              className="flex items-center gap-1 px-2.5 py-1 bg-green-50 dark:bg-success/10 text-green-700 dark:text-success border border-green-200 dark:border-success/30 rounded text-xs font-lato hover:bg-green-100 dark:hover:bg-success/20 transition-colors"
-            >
-              <RotateCcw size={12} /> Restore
-            </button>
-          )}
-          {deleteButton(r)}
-        </div>
-      ) : (
-        <div className="flex items-center justify-end gap-1.5">
-          {r.status === "draft" && canApprove && onReview && (
-            <button
-              onClick={() => onReview(r)}
-              aria-label={`Review ${r.title}`}
-              className="flex items-center gap-1 px-2.5 py-1 bg-primary text-primary-foreground border border-primary rounded text-xs font-lato font-semibold hover:bg-primary/90 transition-colors"
-            >
-              <ShieldCheck size={12} /> Review
-            </button>
-          )}
-          {isResourceReadable(r) ? (
-            <Link
-              href={`/dashboard/library/read/${r.id}`}
-              aria-label={`Read ${r.title}`}
-              className="flex items-center gap-1 px-2.5 py-1 bg-w-100 text-w-950 border border-w-300 rounded text-xs font-lato hover:bg-w-200 dark:hover:bg-white/10 transition-colors"
-            >
-              <BookOpenCheck size={12} /> Read
-            </Link>
-          ) : mediaCapabilities(r.mediaType, mediaTypes).allowsChapters ? (
-            <span
-              title="No chapters yet — edit this book and add chapters to make it readable"
-              className="flex items-center gap-1 px-2.5 py-1 bg-amber-50 dark:bg-warning/10 text-amber-700 dark:text-warning border border-amber-200 dark:border-warning/30 rounded text-xs font-lato cursor-help"
-            >
-              <BookOpenCheck size={12} /> No chapters
-            </span>
-          ) : null}
-          {isResourceReadable(r) && r.price > 0 && (
-            <Link
-              href={`/dashboard/library/read/${r.id}?preview=1`}
-              aria-label={`Preview ${r.title} as a member would see it`}
-              className="flex items-center gap-1 px-2.5 py-1 bg-w-100 text-w-950 border border-w-300 rounded text-xs font-lato hover:bg-w-200 dark:hover:bg-white/10 transition-colors"
-            >
-              <Eye size={12} /> Preview
-            </Link>
-          )}
-          <UniversalButton
-            href={`/dashboard/library/${r.id}`}
-            variant="outline"
-            size="sm"
-            aria-label={`View ${r.title}`}
-            icon={<Eye size={12} />}
-            className="!px-2.5 !py-1 bg-w-100 text-w-950 border-w-300 hover:bg-w-200 dark:hover:bg-white/10"
-          >
-            View
-          </UniversalButton>
-          <button
-            onClick={() => onEdit(r)}
-            aria-label={`Edit ${r.title}`}
-            className="flex items-center gap-1 px-2.5 py-1 bg-w-100 text-w-950 border border-w-300 rounded text-xs font-lato hover:bg-w-200 dark:hover:bg-white/10 transition-colors"
-          >
-            <Pencil size={12} /> Edit
-          </button>
-          {r.status !== "archived" && r.status !== "draft" && (
-            <button
-              onClick={() => onArchive(r)}
-              aria-label={`Archive ${r.title}`}
-              className="flex items-center gap-1 px-2.5 py-1 bg-red-50 dark:bg-destructive/10 text-red-700 dark:text-destructive border border-red-200 dark:border-destructive/30 rounded text-xs font-lato hover:bg-red-100 dark:hover:bg-destructive/20 transition-colors"
-            >
-              <Archive size={12} /> Archive
-            </button>
-          )}
-          {deleteButton(r)}
-        </div>
+      // One ⋯ button per row; every action for the book is in the window it opens (resource-actions-modal.tsx).
+      render: (r) => (
+        <button
+          type="button"
+          onClick={() => setActionsFor(r)}
+          aria-label={`Actions for ${r.title}`}
+          aria-haspopup="dialog"
+          className="ml-auto flex size-9 items-center justify-center rounded-full border border-w-300 bg-w-50 text-w-950 transition-colors hover:bg-w-100 dark:border-border dark:bg-white/5 dark:hover:bg-white/10"
+        >
+          <MoreHorizontal size={18} />
+        </button>
       ),
     },
   ];
 
   return (
+    <>
+    <ResourceActionsModal
+      resource={actionsFor}
+      mode={mode}
+      canApprove={canApprove}
+      onClose={() => setActionsFor(null)}
+      onReview={onReview}
+      onEdit={onEdit}
+      onArchive={onArchive}
+      onRestore={onRestore}
+      onDeletePermanently={onDeletePermanently}
+      onToggleDownload={onToggleDownload}
+    />
     <DataTable<Resource>
       data={tableData}
       columns={columns}
@@ -359,5 +289,6 @@ export function ResourcesTable({
       }
       emptyMessage={archive ? "The Archive is empty." : "No resources match your filters."}
     />
+    </>
   );
 }

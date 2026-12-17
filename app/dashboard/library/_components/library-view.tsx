@@ -82,6 +82,15 @@ export function LibraryView({ canApprove, isAdmin = false, collections }: Librar
     }
   }
 
+  const handleToggleDownload = async (r: Resource) => {
+    try {
+      await updateResource(r.id, { allowDownload: !r.allowDownload })
+      showToast(r.allowDownload ? `Readers can no longer download "${r.title}".` : `Readers can now download "${r.title}".`)
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Could not change downloads for this resource — please try again.')
+    }
+  }
+
   const handleDeletePermanently = async (r: Resource) => {
     setDeleteBusy(true)
     try {
@@ -217,6 +226,7 @@ export function LibraryView({ canApprove, isAdmin = false, collections }: Librar
         onArchive={handleArchive}
         onRestore={handleRestore}
         onDeletePermanently={isAdmin ? setDeleting : undefined}
+        onToggleDownload={handleToggleDownload}
         canApprove={canApprove}
         onReview={setReviewing}
       />

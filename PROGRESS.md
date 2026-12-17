@@ -8844,3 +8844,8 @@ Vercel build failed with "module-not-found" on the Cormorant Garamond @font-face
 - Audio/video player (`components/media/resource-media-player.tsx`): its Download button shows only when allowed (free: switch on + signed in; paid: the entitlement answer). Note: audio/video files are public Cloudinary links, so hiding the button stops casual downloads but cannot stop someone who copies the file address.
 - Behaviour change: buyers of a paid book no longer get Download unless the admin switches it on for that book.
 **Verified:** tsc clean; tests `lib/__tests__/resource-download.test.ts` (2) + updated `resource-document-gating.test.ts` (7) pass on the test DB; `next build` passes.
+
+## 2026-12-17 - Book Inventory: one ⋯ button per row; actions (incl. Allow download) in a window
+
+`resources-table.tsx`: the Actions column is a single ⋯ button; it opens new `resource-actions-modal.tsx` (`ResourceActionsModal`) with the book's status, author and download state, then every action as a full-width row: Review draft (approvers, drafts), Read, Preview as a member (paid + readable), View details, Edit, Allow download / Stop downloads (items with a file; PATCH `allowDownload` via `handleToggleDownload` in library-view.tsx, with a toast), Archive (published), Delete permanently (admin). Archive tab: View details, Restore, Delete permanently. The "No chapters yet" warning moved into the window.
+**Verified:** tsc clean; eslint: only the 3 old unused-variable warnings in library-view.tsx; screenshot of the window (temporary preview, deleted).
