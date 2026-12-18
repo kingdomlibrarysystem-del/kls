@@ -18,6 +18,17 @@ describe('KCS reading order', () => {
     expect(names(inReadingOrder(roots))).toEqual(['Foundation', 'History', 'Wisdom', 'Prophetic', 'Gospels', 'Acts', 'Epistles', 'Revelation'])
   })
 
+  it('knows the library\'s own pillar names (Good News = Gospels, Explanation = Epistles), other roots after', () => {
+    const roots = [
+      'THE HUMAN KNOWLEDGE', 'THE REVELATION SECTION', 'THE ACTS SECTION', 'THE GOOD NEWS SECTION', 'THE EXPLANATION SECTION',
+      'THE PROPHETIC SECTION', 'THE WISDOM SECTION', 'THE HISTORY SECTION', 'THE FOUNDATION SECTION',
+    ].map((n) => cat(n, null))
+    expect(names(inReadingOrder(roots))).toEqual([
+      'THE FOUNDATION SECTION', 'THE HISTORY SECTION', 'THE WISDOM SECTION', 'THE PROPHETIC SECTION',
+      'THE GOOD NEWS SECTION', 'THE ACTS SECTION', 'THE EXPLANATION SECTION', 'THE REVELATION SECTION', 'THE HUMAN KNOWLEDGE',
+    ])
+  })
+
   it('puts the books in Bible order, whatever order they were added in', () => {
     const books = ['Deuteronomy', 'Genesis', 'Numbers', 'Exodus', 'Leviticus'].map((n) => cat(n))
     expect(names(inReadingOrder(books))).toEqual(['Genesis', 'Exodus', 'Leviticus', 'Numbers', 'Deuteronomy'])

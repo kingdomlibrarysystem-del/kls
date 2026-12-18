@@ -5,21 +5,20 @@ import Link from 'next/link'
 import { BookOpen, Eye, ArrowRight, ChevronRight, FileText, Headphones, Layers, PlayCircle } from 'lucide-react'
 import { RemoteImage } from '@/components/ui/remote-image'
 import { useLanguage } from '@/contexts/language-context'
-import type { TrendingBook } from '@/lib/data/home'
-import { useResources } from '@/app/dashboard/library/_components/use-resources'
-import { resourceKind } from '@/app/dashboard/library/_components/resources-data'
-import { getCategoryById, getDescendantIds } from '@/lib/kcs-taxonomy'
-import { useCategories } from '@/lib/kcs-taxonomy/use-categories'
+import type { HomeLibraryItem, TrendingBook } from '@/lib/data/home'
+import { getCategoryById, getDescendantIds, seedCategories } from '@/lib/kcs-taxonomy'
+import type { Category } from '@/lib/kcs-taxonomy/types'
 import { CategoryTree } from '@/app/(public)/library/_components/category-tree'
 
 /**
  * Landing-page books section: "Trending" with the same browsing as the
  * library page — Documents / Audio / Video chips and, beside the books, the
  * "Browse by category" tree (pillars → books of the Bible, with counts) and a
- * breadcrumb. It first shows the server's trending list (getTrendingBooks),
- * so the page paints at once; when the library list has loaded in the browser
- * the tree appears and a category shows its most viewed items (up to
- * MAX_SHOWN), with a link to all of them on /library?category=….
+ * breadcrumb. Everything comes from the server with the page (getHomeLibrary:
+ * the published items + the categories), so the tree and the books appear
+ * together at the first paint — no browser requests to wait for. A category
+ * shows its most viewed items (up to MAX_SHOWN), with a link to all of them
+ * on /library?category=….
  * Opening a book is counted as a view by the book page (RecordResourceView).
  */
 type KindFilter = 'all' | 'document' | 'audio' | 'video'
@@ -34,18 +33,18 @@ interface CardBook {
   views: number
 }
 
-export function TrendingBooks({ books: trending }: { books: TrendingBook[] }) {
+export function TrendingBooks({ books: trending, library }: { books: TrendingBook[]; library: { items: HomeLibraryItem[]; categories: Category[] } }) {
   const { t } = useLanguage()
   const [kind, setKind] = useState<KindFilter>('all')
   const [categoryId, setCategoryId] = useState<string | null>(null)
-  // The library list (same store as /library); until it arrives the server's trending list is shown.
-  const { data: resources, loading } = useResources()
-  const { data: taxonomy } = useCategories()
-  const ready = !loading && resources.length > 0
+  // The categories came with the page: hand them to the category helpers before anything reads them.
+  seedCategories(library.categories)
+  const taxonomy = library.categories
+  const ready = library.items.length > 0
 
   const pool = useMemo(
-    () => resources.filter((r) => r.status !== 'archived' && (kind === 'all' || resourceKind(r) === kind)),
-    [resources, kind],
+    () => library.items.filter((r) => kind === 'all' || r.kind === kind),
+    [library.items, kind],
   )
   const countFor = useCallback(
     (id: string) => {
@@ -76,7 +75,7 @@ export function TrendingBooks({ books: trending }: { books: TrendingBook[] }) {
 
   // What the grid shows: the browsed books (most viewed first), or the server's trending list while loading.
   const books: CardBook[] = ready
-    ? [...inCategory].sort((a, b) => (b.views ?? 0) - (a.views ?? 0)).slice(0, MAX_SHOWN).map((r) => ({ id: r.id, title: r.title, cover: r.coverImages[0] ?? null, views: r.views ?? 0 }))
+    ? [...inCategory].sort((a, b) => b.views - a.views).slice(0, MAX_SHOWN)
     : trending.filter((b) => kind === 'all' || b.kind === kind)
   const total = ready ? inCategory.length : books.length
   const libraryHref = selected ? `/library?category=${encodeURIComponent(selected.slug || selected.id)}` : '/library'

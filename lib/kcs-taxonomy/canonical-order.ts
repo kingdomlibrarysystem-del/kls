@@ -8,7 +8,18 @@ import type { Category } from './types'
  * order holds however an admin typed them.
  */
 
-const PILLARS = ['foundation', 'history', 'wisdom', 'prophetic', 'gospel', 'acts', 'epistle', 'revelation']
+// Each pillar with the words its name may use (the library calls the Gospels "The Good News Section" and the
+// Epistles "The Explanation Section"): Foundation, History, Wisdom, Prophetic, Good News, Acts, Explanation, Revelation.
+const PILLARS = [
+  ['foundation'],
+  ['history'],
+  ['wisdom'],
+  ['prophetic', 'prophet'],
+  ['good news', 'gospel'],
+  ['acts'],
+  ['explanation', 'epistle', 'letters'],
+  ['revelation'],
+]
 
 const BOOKS = [
   'genesis', 'exodus', 'leviticus', 'numbers', 'deuteronomy',
@@ -41,7 +52,7 @@ const rank = (c: Category) => {
   const name = c.name.en || c.slug
   if (c.parentId === null) {
     const n = name.toLowerCase()
-    const i = PILLARS.findIndex((p) => n.includes(p))
+    const i = PILLARS.findIndex((words) => words.some((w) => n.includes(w)))
     return i === -1 ? Infinity : i
   }
   const i = BOOKS.indexOf(bookKey(name))

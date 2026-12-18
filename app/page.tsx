@@ -56,7 +56,7 @@ export default async function Page() {
         books={data.latestBooks}
       />
       {/* Scripture reading comes first, then learning, then everything else. */}
-      <TrendingBooks books={data.trendingBooks} />
+      <TrendingBooks books={data.trendingBooks} library={data.library} />
       <ELearningSection courses={data.courses} stats={data.courseStats} />
       <ServicesSection programs={services.programs} areas={services.areas} />
       <NewsPaperSection items={data.news} />

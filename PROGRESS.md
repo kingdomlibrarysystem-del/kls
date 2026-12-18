@@ -8849,3 +8849,10 @@ Vercel build failed with "module-not-found" on the Cormorant Garamond @font-face
 
 `resources-table.tsx`: the Actions column is a single ⋯ button; it opens new `resource-actions-modal.tsx` (`ResourceActionsModal`) with the book's status, author and download state, then every action as a full-width row: Review draft (approvers, drafts), Read, Preview as a member (paid + readable), View details, Edit, Allow download / Stop downloads (items with a file; PATCH `allowDownload` via `handleToggleDownload` in library-view.tsx, with a toast), Archive (published), Delete permanently (admin). Archive tab: View details, Restore, Delete permanently. The "No chapters yet" warning moved into the window.
 **Verified:** tsc clean; eslint: only the 3 old unused-variable warnings in library-view.tsx; screenshot of the window (temporary preview, deleted).
+
+## 2026-12-18 - Category tree: right section order, no box, loads with the page on home
+
+- Order: `lib/kcs-taxonomy/canonical-order.ts` matched pillars by "gospel"/"epistle", which the library's names ("THE GOOD NEWS SECTION", "THE EXPLANATION SECTION") do not contain, so they fell to the end. Each pillar now has its words: Foundation, History, Wisdom, Prophetic, Good News|Gospel, Acts, Explanation|Epistle|Letters, Revelation; other roots (Human Knowledge) after. New test with the real names (kcs-canonical-order.test.ts, 5 tests).
+- Look: `category-tree.tsx` has no border/background box; on large screens a line on its right separates it from the books (home and /library).
+- Speed (home): new `getHomeLibrary()` in lib/data/home.ts (published items: id, title, cover, categoryId, kind, views + all categories, serialized like GET /api/categories) is part of `getHomePageData` (60 s cache); `TrendingBooks` takes `library` and calls new `seedCategories()` (taxonomy-helpers) so the tree renders on the server with the books — no `useResources` / `/api/categories` wait in the browser.
+**Verified:** tsc + eslint clean (old use-categories.ts lint error unchanged); "Browse by category" is in the server HTML; screenshot: order 1–9 correct, right-side line only.

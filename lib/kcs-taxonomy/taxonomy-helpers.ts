@@ -49,6 +49,17 @@ export function loadCategories(): Promise<void> {
   return fetchPromise
 }
 
+/**
+ * Fills the cache with categories the server already loaded (e.g. the home
+ * page), so the synchronous helpers work at the first render without waiting
+ * for GET /api/categories. Called during render: it does not notify listeners.
+ */
+export function seedCategories(list: Category[]): void {
+  if (list.length === 0) return
+  categories = list
+  hasFetched = true
+}
+
 export function subscribeCategories(listener: () => void): () => void {
   listeners.add(listener)
   return () => listeners.delete(listener)

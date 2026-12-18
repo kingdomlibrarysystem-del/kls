@@ -94,7 +94,7 @@ export function CategoryTree({
   }
 
   return (
-    <nav aria-label="Browse by category" className="rounded-lg border border-w-300 bg-form-bg p-3">
+    <nav aria-label="Browse by category" className="py-1 lg:border-r lg:border-w-300 lg:pr-4 dark:lg:border-border">
       <p className="mb-2 flex items-center gap-2 px-1 font-lato text-sm font-bold text-w-950">
         <Layers size={16} /> Browse by category
       </p>

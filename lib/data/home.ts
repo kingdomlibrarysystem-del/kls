@@ -1,6 +1,8 @@
 import prisma from '@/prisma/client'
 import { withArticleStats } from '@/lib/data/news-engagement'
 import type { ArticleStats } from '@/lib/news-engagement-shared'
+import { serializeCategory } from '@/lib/data/categories'
+import type { Category } from '@/lib/kcs-taxonomy/types'
 
 /** How many books the landing page's trending grid shows (2 rows × 5 on large screens). */
 export const TRENDING_BOOKS_LIMIT = 10
@@ -32,6 +34,45 @@ export async function getLatestBooks(limit = 2): Promise<LatestBook[]> {
     select: { id: true, title: true, author: true, coverImages: true },
   })
   return rows.flatMap((r) => (r.coverImages[0] ? [{ id: r.id, title: r.title, author: r.author, cover: r.coverImages[0] }] : []))
+}
+
+/** One published library item for the home page's "browse by category" (light: no description/files). */
+export interface HomeLibraryItem {
+  id: string
+  title: string
+  cover: string | null
+  categoryId: string
+  kind: TrendingBook['kind']
+  views: number
+}
+
+/**
+ * Everything the home page's book section needs to browse by category at the
+ * first paint — loaded on the server with the page instead of two browser
+ * requests (GET /api/resources + /api/categories), which made the category
+ * tree appear long after the books.
+ */
+export async function getHomeLibrary(): Promise<{ items: HomeLibraryItem[]; categories: Category[] }> {
+  const [rows, views, categoryRows] = await Promise.all([
+    prisma.resource.findMany({
+      where: { status: { notIn: ['ARCHIVED', 'DRAFT'] } },
+      select: { id: true, title: true, coverImages: true, categoryId: true, documentUrl: true, audioUrl: true, videoUrl: true, _count: { select: { chapters: true } } },
+    }),
+    prisma.resourceView.groupBy({ by: ['resourceId'], _count: { _all: true } }).catch(() => [] as { resourceId: string; _count: { _all: number } }[]),
+    prisma.category.findMany({ orderBy: { createdAt: 'asc' } }),
+  ])
+  const viewsById = new Map(views.map((v) => [v.resourceId, v._count._all]))
+  const items = rows.map((r) => ({
+    id: r.id,
+    title: r.title,
+    cover: r.coverImages[0] ?? null,
+    categoryId: r.categoryId ?? '',
+    // Same rule as resourceKind() (resources-data.ts).
+    kind: (r.videoUrl ? 'video' : r.audioUrl ? 'audio' : r.documentUrl || r._count.chapters > 0 ? 'document' : null) as TrendingBook['kind'],
+    views: viewsById.get(r.id) ?? 0,
+  }))
+  // Same shape as GET /api/categories (the category store's Category).
+  return { items, categories: categoryRows.map(serializeCategory) as Category[] }
 }
 
 export interface HomeNewsItem {
@@ -140,7 +181,7 @@ export async function getTrendingBooks(limit = TRENDING_BOOKS_LIMIT): Promise<Tr
 export async function getHomePageData() {
   const safe = <T,>(p: Promise<T>, fallback: T) => p.catch((err) => { console.error('[home] section failed to load:', err); return fallback })
 
-  const [trendingBooks, newsRows, courseRows, courseCount, lessonCount, enrollmentCount, paperRows, bookCount, latestBooks] = await Promise.all([
+  const [trendingBooks, newsRows, courseRows, courseCount, lessonCount, enrollmentCount, paperRows, bookCount, latestBooks, library] = await Promise.all([
     safe(getTrendingBooks(), [] as TrendingBook[]),
     safe(prisma.newsArticle.findMany({
       where: { status: 'PUBLISHED' },
@@ -166,6 +207,7 @@ export async function getHomePageData() {
     }), []),
     safe(prisma.resource.count({ where: { status: { notIn: ['ARCHIVED', 'DRAFT'] } } }), 0),
     safe(getLatestBooks(2), [] as LatestBook[]),
+    safe(getHomeLibrary(), { items: [], categories: [] } as Awaited<ReturnType<typeof getHomeLibrary>>),
   ])
 
   const news: HomeNewsItem[] = await withArticleStats(newsRows.map((n) => ({ ...n, publishedAt: n.publishedAt ? n.publishedAt.toISOString() : null })))
@@ -188,6 +230,7 @@ export async function getHomePageData() {
     courseStats: { courses: courseCount, lessons: lessonCount, enrollments: enrollmentCount },
     bookCount,
     latestBooks,
+    library,
     papers,
   }
 }
